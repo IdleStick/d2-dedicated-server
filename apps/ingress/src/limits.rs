@@ -1,4 +1,4 @@
-//! What one address, and all of them together, may take from the public endpoint.
+//! What all addresses together, and each address's failures, may take from the public endpoint.
 
 use std::collections::HashMap;
 use std::net::IpAddr;
@@ -8,8 +8,6 @@ use std::time::Duration;
 use tokio::time::Instant;
 
 const MAX_CONNECTIONS: usize = 1024;
-/// Several players of one household arrive from one address.
-const MAX_CONNECTIONS_PER_IP: usize = 16;
 /// Guessing 48 bits at this rate is hopeless within a ticket's life.
 const MAX_FAILED_JOINS_PER_IP: u32 = 10;
 const FAILED_JOIN_WINDOW: Duration = Duration::from_secs(60);
@@ -21,7 +19,6 @@ const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
     pub(crate) connections: usize,
-    pub(crate) connections_per_ip: usize,
     pub(crate) failed_joins_per_ip: u32,
     pub(crate) join_deadline: Duration,
     pub(crate) engine_deadline: Duration,
@@ -32,7 +29,6 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             connections: MAX_CONNECTIONS,
-            connections_per_ip: MAX_CONNECTIONS_PER_IP,
             failed_joins_per_ip: MAX_FAILED_JOINS_PER_IP,
             join_deadline: JOIN_DEADLINE,
             engine_deadline: ENGINE_DEADLINE,
@@ -45,15 +41,12 @@ impl Default for Limits {
 pub(crate) enum Refused {
     #[error("the endpoint is full")]
     Full,
-    #[error("too many connections from this address")]
-    TooManyConnections,
     #[error("too many failed joins from this address")]
     TooManyFailures,
 }
 
 struct State {
     total: usize,
-    open: HashMap<IpAddr, usize>,
     failures: HashMap<IpAddr, u32>,
     window_started: Instant,
 }
@@ -80,7 +73,6 @@ impl Gate {
             limits,
             state: Mutex::new(State {
                 total: 0,
-                open: HashMap::new(),
                 failures: HashMap::new(),
                 window_started: Instant::now(),
             }),
@@ -95,14 +87,9 @@ impl Gate {
         if state.total >= self.limits.connections {
             return Err(Refused::Full);
         }
-        if state.open.get(&ip).copied().unwrap_or(0) >= self.limits.connections_per_ip {
-            return Err(Refused::TooManyConnections);
-        }
-        *state.open.entry(ip).or_default() += 1;
         state.total += 1;
         Ok(Slot {
             gate: Arc::clone(self),
-            ip,
         })
     }
 
@@ -131,19 +118,11 @@ impl Gate {
 /// One admitted connection; dropping it gives the place back.
 pub(crate) struct Slot {
     gate: Arc<Gate>,
-    ip: IpAddr,
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
-        let mut state = self.gate.lock();
-        state.total -= 1;
-        if let Some(open) = state.open.get_mut(&self.ip) {
-            *open -= 1;
-            if *open == 0 {
-                state.open.remove(&self.ip);
-            }
-        }
+        self.gate.lock().total -= 1;
     }
 }
 
@@ -176,15 +155,12 @@ mod tests {
     async fn connection_places_are_bounded_and_returned() {
         let gate = Gate::new(Limits {
             connections: 2,
-            connections_per_ip: 1,
             ..Limits::default()
         });
         let first = gate.admit(IP).unwrap();
-        assert_eq!(gate.admit(IP).err(), Some(Refused::TooManyConnections));
-        let _second = gate.admit(OTHER).unwrap();
-        let third = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 2));
-        assert_eq!(gate.admit(third).err(), Some(Refused::Full));
+        let _second = gate.admit(IP).unwrap();
+        assert_eq!(gate.admit(OTHER).err(), Some(Refused::Full));
         drop(first);
-        assert!(gate.admit(IP).is_ok());
+        assert!(gate.admit(OTHER).is_ok());
     }
 }

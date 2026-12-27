@@ -70,6 +70,12 @@ Uninstalling leaves that right in place. To take it away, run `icacls "<folder>"
 
 **Start with Windows** switches automatic start on or off later. With it off, Windows also does not restart Sanctuary after a crash. **When I close the window** decides whether closing only closes the window, stops Sanctuary, or keeps a small icon near the clock.
 
+**More settings on the same page:**
+
+- **Game servers** and **Games at once**: how many game servers run (numbered 1 upwards, each with its own Diablo Clone progress that is kept when you lower the number) and how many games run in total, shared out over them. One server hosts at most 64 games, so 100 games need 2 servers; Sanctuary refuses a combination that does not fit and says how many servers are needed. The defaults are 1 server and 64 games. Old settings files with `gsids` or `game_slots` stop Sanctuary with an "unknown field" message: replace them: `gsids = [1, 2]` becomes `game_servers = 2`, and `game_slots = 20` becomes `max_games = 40` (games per server times servers).
+- **Stone of Jordan sales that summon Diablo Clone**: Diablo Clone is on from the start with 100, a placeholder because no original figure is known. Choose another number, or 0 to turn it off.
+- **Games one address may create per hour**: 20 by default, to protect a public realm. 0 means no limit, for a private realm.
+
 ## Restart and stop
 
 **Restart Sanctuary** and **Stop Sanctuary** (on **Settings**), and **Restart** and **Stop** beside each game server on the **Overview**, ask when: **now**, **at a time**, or **when the last game has ended** (at the latest after 1 hour). Players are warned from 30 minutes before. While something is planned, every page shows it, with buttons to do it now or to cancel. A stopped game server stays stopped, also after a restart of the computer, until you press **Start**; the others go on. A plan is forgotten if Sanctuary stops for another reason, such as a shutdown of the computer.

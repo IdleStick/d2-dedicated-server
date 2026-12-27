@@ -9,8 +9,8 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::State;
 use realm_config::{
-    AdvertisedAddress, ConfigError, ConfigSource, MAX_EXPIRY_DAYS, MAX_SEASON_MONTHS,
-    MIN_MEMORY_LIMIT_MB, RealmConfig,
+    AdvertisedAddress, ConfigError, ConfigSource, MAX_EXPIRY_DAYS, MAX_GAME_SLOTS,
+    MAX_SEASON_MONTHS, MIN_MEMORY_LIMIT_MB, RealmConfig,
 };
 use realm_service::{StartupError, set_start_with_computer, start_with_computer};
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,7 @@ const MAX_DESCRIPTION_LEN: usize = 255;
 const MAX_MOTD_LEN: usize = 1024;
 
 /// Each field of [`Settings`] with the configuration keys it stands for.
-const KEYS: [(&str, &[(&str, &str)]); 23] = [
+const KEYS: [(&str, &[(&str, &str)]); 24] = [
     ("realm_name", &[("realm", "name")]),
     ("realm_description", &[("realm", "description")]),
     ("motd", &[("realm", "motd")]),
@@ -47,6 +47,10 @@ const KEYS: [(&str, &[(&str, &str)]); 23] = [
         "character_expiry_days",
         &[("realm", "character_expiry_days")],
     ),
+    (
+        "game_creations_per_hour",
+        &[("realm", "game_creations_per_hour")],
+    ),
     ("game_dir", &[("worker", "game_dir")]),
     ("version_check_dir", &[("realm", "version_check_dir")]),
     ("check_game_version", &[("realm", "check_game_version")]),
@@ -61,8 +65,8 @@ const KEYS: [(&str, &[(&str, &str)]); 23] = [
     // Only the port of each address; see `change_file`.
     ("realm_port", &[("network", "realm_bind")]),
     ("game_port", &[("network", "ingress_bind")]),
-    ("gsids", &[("worker", "gsids")]),
-    ("game_slots", &[("worker", "game_slots")]),
+    ("game_servers", &[("worker", "game_servers")]),
+    ("max_games", &[("worker", "max_games")]),
     ("soj_threshold", &[("worker", "soj_threshold")]),
     ("players_command", &[("worker", "players_command")]),
     ("memory_limit_mb", &[("worker", "memory_limit_mb")]),
@@ -81,6 +85,7 @@ pub(super) struct Settings {
     ladder_season_months: Option<u32>,
     ladder_reset_without_backup: bool,
     character_expiry_days: Option<u32>,
+    game_creations_per_hour: u32,
     game_dir: Option<String>,
     version_check_dir: Option<String>,
     check_game_version: bool,
@@ -88,9 +93,10 @@ pub(super) struct Settings {
     advertised_address: Option<String>,
     realm_port: u16,
     game_port: u16,
-    gsids: Vec<i64>,
-    game_slots: u32,
-    soj_threshold: Option<u32>,
+    game_servers: u32,
+    max_games: u32,
+    /// 0: Diablo Clone is off.
+    soj_threshold: u32,
     players_command: bool,
     memory_limit_mb: u32,
     backup_folder: Option<String>,
@@ -110,6 +116,7 @@ impl From<&RealmConfig> for Settings {
             ladder_season_months: config.realm.ladder_season_months.map(NonZeroU32::get),
             ladder_reset_without_backup: config.realm.ladder_reset_without_backup,
             character_expiry_days: config.realm.character_expiry_days.map(NonZeroU32::get),
+            game_creations_per_hour: config.realm.game_creations_per_hour,
             game_dir: folder(&config.worker.game_dir),
             version_check_dir: folder(&config.realm.version_check_dir),
             check_game_version: config.realm.check_game_version,
@@ -120,14 +127,9 @@ impl From<&RealmConfig> for Settings {
             },
             realm_port: config.network.realm_bind.port(),
             game_port: config.network.ingress_bind.port(),
-            gsids: config
-                .worker
-                .gsids
-                .iter()
-                .map(|gsid| gsid.get().into())
-                .collect(),
-            game_slots: config.worker.game_slots.get(),
-            soj_threshold: config.worker.soj_threshold.map(NonZeroU32::get),
+            game_servers: config.worker.game_servers.get(),
+            max_games: config.worker.max_games.get(),
+            soj_threshold: config.worker.soj_threshold.map_or(0, NonZeroU32::get),
             players_command: config.worker.players_command,
             memory_limit_mb: config.worker.memory_limit_mb,
             backup_folder: folder(&config.backup.folder),
@@ -150,15 +152,7 @@ impl Settings {
             .advertised_address
             .as_deref()
             .is_none_or(is_player_address);
-        let mut gsids = self.gsids.clone();
-        gsids.sort_unstable();
-        gsids.dedup();
-        let gsids_ok = !gsids.is_empty()
-            && gsids.len() == self.gsids.len()
-            && gsids
-                .iter()
-                .all(|&gsid| (1..=i64::from(i32::MAX)).contains(&gsid));
-        let own = own_ports(config, self.gsids.len());
+        let own = own_ports(config, self.game_servers);
         let port_ok = |port: u16| port != 0 && !own.contains(&port);
         let empty_or_up_to = |value: Option<u32>, most| value.is_none_or(|v| v > 0 && v <= most);
         let checks = [
@@ -192,9 +186,13 @@ impl Settings {
                 "game_port",
                 port_ok(self.game_port) && self.game_port != self.realm_port,
             ),
-            ("gsids", gsids_ok),
-            ("game_slots", self.game_slots > 0),
-            ("soj_threshold", self.soj_threshold != Some(0)),
+            ("game_servers", self.game_servers > 0),
+            (
+                "max_games",
+                self.max_games > 0
+                    && self.game_servers > 0
+                    && self.max_games.div_ceil(self.game_servers) <= MAX_GAME_SLOTS,
+            ),
             (
                 "memory_limit_mb",
                 self.memory_limit_mb >= MIN_MEMORY_LIMIT_MB,
@@ -210,7 +208,7 @@ impl Settings {
 }
 
 /// The ports Sanctuary opens for itself when it hosts `servers` logical game servers.
-fn own_ports(config: &RealmConfig, servers: usize) -> Vec<u16> {
+fn own_ports(config: &RealmConfig, servers: u32) -> Vec<u16> {
     let mut ports = vec![
         config.health.bind.port(),
         config.admin.bind.port(),
@@ -224,7 +222,7 @@ fn own_ports(config: &RealmConfig, servers: usize) -> Vec<u16> {
     let worker = &config.worker;
     for base in [worker.engine_listen, worker.engine_store_bind] {
         if base.port() != 0 {
-            ports.extend((base.port()..=u16::MAX).take(servers));
+            ports.extend((base.port()..=u16::MAX).take(servers as usize));
         }
     }
     ports
@@ -449,9 +447,6 @@ fn set(document: &mut DocumentMut, section: &str, key: &str, value: &Value) -> R
         }
         Value::Bool(flag) => toml_edit::Value::from(*flag),
         Value::String(text) => toml_edit::Value::from(text.as_str()),
-        Value::Array(numbers) => {
-            toml_edit::Value::Array(numbers.iter().filter_map(Value::as_i64).collect())
-        }
         number => toml_edit::Value::from(number.as_i64().ok_or(Failure::Unavailable)?),
     };
     match table.get_mut(key).and_then(Item::as_value_mut) {

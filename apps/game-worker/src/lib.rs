@@ -90,7 +90,7 @@ impl Worker {
         work_dir: &std::path::Path,
     ) -> Result<Self, WorkerError> {
         let worker = &config.worker;
-        let slots = worker.game_slots.get().min(MAX_GAME_SLOTS);
+        let slots = worker.games_per_engine().min(MAX_GAME_SLOTS);
         let soj_threshold = worker.soj_threshold.map(std::num::NonZeroU32::get);
         let executable = std::env::current_exe().map_err(WorkerError::Executable)?;
         let launch = match config.game_path(&executable) {
@@ -112,7 +112,7 @@ impl Worker {
         let worker_id = WorkerId::new();
         let (api, _) = bind_internal(config.internal.worker_bind, "internal.worker_bind").await?;
         let mut servers = Vec::new();
-        for (index, &gsid) in worker.gsids.iter().enumerate() {
+        for (index, gsid) in worker.gsids().into_iter().enumerate() {
             let engine = match offset(worker.engine_listen, index) {
                 Some(SocketAddr::V4(address)) if address.ip().is_unspecified() => {
                     SocketAddrV4::new(Ipv4Addr::LOCALHOST, address.port())

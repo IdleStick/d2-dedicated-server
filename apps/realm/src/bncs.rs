@@ -358,9 +358,7 @@ impl<S: Store> Connection<'_, S> {
     async fn new_account(&self, hash: Hash, name: String) -> Result<CreateAccountResult, Close> {
         let refused = CreateAccountResult::Other(CREATION_REFUSED);
         let realm = self.realm;
-        if !realm.config.realm.allow_account_creation
-            || !realm.gate.allows(Action::AccountCreation, self.ip)
-        {
+        if !realm.config.realm.allow_account_creation {
             return Ok(refused);
         }
         if name.len() < MIN_ACCOUNT_NAME {
@@ -373,7 +371,6 @@ impl<S: Store> Connection<'_, S> {
         {
             return Ok(CreateAccountResult::InvalidCharacters);
         }
-        realm.gate.record(Action::AccountCreation, self.ip);
         let id = AccountId::new();
         let credential = self.sealed(id, &hash)?;
         let account = NewAccount {

@@ -25,6 +25,7 @@ tracing.workspace = true
 workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 time.workspace = true
 axum.workspace = true
 realm-scripted-client = { path = "../../crates/scripted-client" }

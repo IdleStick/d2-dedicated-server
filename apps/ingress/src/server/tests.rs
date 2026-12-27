@@ -285,19 +285,6 @@ async fn probes_are_not_failures_but_bad_joins_are() {
 }
 
 #[tokio::test]
-async fn connections_per_address_are_limited() {
-    let rig = rig(Limits {
-        connections_per_ip: 2,
-        ..Limits::default()
-    })
-    .await;
-    let _first = rig.client().await;
-    let _second = rig.client().await;
-    let mut third = TcpStream::connect(rig.address).await.unwrap();
-    assert!(read_to_end(&mut third).await.is_empty());
-}
-
-#[tokio::test]
 async fn shutdown_closes_relays_after_the_grace() {
     let rig = rig(Limits {
         shutdown_grace: Duration::from_millis(100),

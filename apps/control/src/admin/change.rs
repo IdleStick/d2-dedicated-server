@@ -288,7 +288,7 @@ pub(super) struct Rename {
 
 /// Refuses a GSID that is neither configured nor was ever set up.
 pub(super) async fn known_server(admin: &Admin, gsid: Gsid) -> Result<(), Failure> {
-    let known = admin.context.config.worker.gsids.contains(&gsid)
+    let known = admin.context.config.worker.gsids().contains(&gsid)
         || admin
             .control
             .store

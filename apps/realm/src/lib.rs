@@ -179,7 +179,11 @@ fn log_failure(error: &PersistenceError) {
 /// Serves the realm port until `context` is shut down.
 pub async fn run(context: AppContext) -> Result<(), AppError> {
     let store = context.postgres()?.clone();
-    let realm = Arc::new(Realm::new(&context, store, Limits::default())?);
+    let realm = Arc::new(Realm::new(
+        &context,
+        store,
+        Limits::from_config(&context.config.realm),
+    )?);
     let address = context.config.network.realm_bind;
     let Some(listener) = bind_public(&context, PublicPort::Realm, address).await else {
         return Ok(());

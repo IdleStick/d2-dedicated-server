@@ -45,7 +45,7 @@ pub(crate) async fn serve<S: Store>(
             }
         };
         let ip = peer.ip().to_canonical();
-        let Some(slot) = realm.gate.admit(ip) else {
+        let Some(slot) = realm.gate.admit() else {
             tracing::info!(peer = %ip, "connection refused: too many");
             continue;
         };

@@ -22,6 +22,7 @@ const PARSE: { [K in Key]: (value: string) => Settings[K] } = {
   ladder_season_months: optionalNumber,
   ladder_reset_without_backup: (v) => v === 'on',
   character_expiry_days: optionalNumber,
+  game_creations_per_hour: Number,
   game_dir: optional,
   version_check_dir: optional,
   check_game_version: (v) => v === 'on',
@@ -29,16 +30,16 @@ const PARSE: { [K in Key]: (value: string) => Settings[K] } = {
   advertised_address: optional,
   realm_port: Number,
   game_port: Number,
-  gsids: (v) => v.split(',').map(Number),
-  game_slots: Number,
-  soj_threshold: optionalNumber,
+  game_servers: Number,
+  max_games: Number,
+  soj_threshold: Number,
   players_command: (v) => v === 'on',
   memory_limit_mb: Number,
   backup_folder: optional,
   backup_keep: Number,
 }
 
-const FIELDS: Record<Key, { label: string; hint?: string; type?: string; pattern?: string; required?: boolean; min?: number; max?: number; folder?: FolderAccess }> = {
+const FIELDS: Record<Key, { label: string; hint?: string; type?: string; required?: boolean; min?: number; max?: number; folder?: FolderAccess }> = {
   game_dir: {
     label: 'Diablo II folder',
     folder: 'read',
@@ -100,15 +101,23 @@ const FIELDS: Record<Key, { label: string; hint?: string; type?: string; pattern
     min: 1,
     max: 36500,
   },
-  gsids: {
-    label: 'Game server numbers',
-    hint: 'One number per game server, separated by commas. Each has its own Diablo Clone progress.',
-    pattern: '\\s*\\d+(\\s*,\\s*\\d+)*\\s*',
+  game_creations_per_hour: {
+    label: 'Games one address may create per hour',
+    hint: 'Protects a public realm from one address filling the game slots. 0 means no limit, for a private realm.',
+    type: 'number',
     required: true,
+    min: 0,
   },
-  game_slots: {
-    label: 'Games at once per server',
-    hint: 'Up to 64. The memory limit decides how many fit, about 20 with 2048 MB.',
+  game_servers: {
+    label: 'Game servers',
+    hint: 'How many game servers run, numbered 1 upwards. Each has its own Diablo Clone progress, which is kept when you lower the number and raise it again. One server hosts up to 64 games.',
+    type: 'number',
+    required: true,
+    min: 1,
+  },
+  max_games: {
+    label: 'Games at once',
+    hint: 'In total, shared out over the game servers. Each server hosts at most 64, so 100 games need 2 servers. The memory limit below decides how many games really fit.',
     type: 'number',
     required: true,
     min: 1,
@@ -122,9 +131,10 @@ const FIELDS: Record<Key, { label: string; hint?: string; type?: string; pattern
   },
   soj_threshold: {
     label: 'Stone of Jordan sales that summon Diablo Clone',
-    hint: 'Leave empty to turn Diablo Clone off.',
+    hint: '0 turns Diablo Clone off. The number 100 is a placeholder: no figure from Blizzard is known, so choose your own.',
     type: 'number',
-    min: 1,
+    required: true,
+    min: 0,
   },
   players_command: {
     label: 'Allow the /players command',

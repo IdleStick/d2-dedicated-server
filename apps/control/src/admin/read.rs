@@ -271,9 +271,9 @@ fn live_servers(admin: &Admin) -> BTreeMap<Gsid, Live> {
         .context
         .config
         .worker
-        .gsids
-        .iter()
-        .map(|&gsid| (gsid, Live::default()))
+        .gsids()
+        .into_iter()
+        .map(|gsid| (gsid, Live::default()))
         .collect();
     let directory = admin.control.directory();
     for (gsid, (report, age, healthy)) in directory.reports(Instant::now()) {

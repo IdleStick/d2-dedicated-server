@@ -98,7 +98,7 @@ Sanctuary does not contain Blizzard's server. The games run on [d2-server](https
 
 - **Exact behaviour.** Nobody has compared every monster, skill and drop with the original side by side.
 - **The Pandemonium event's numbers.** The 1.14d client does not contain the cube recipes or how the three great bosses act. Both are reconstructions.
-- **How many Stones of Jordan summon Diablo Clone.** We found no figure from Blizzard, so you choose the number. Until you do, the clone is off.
+- **How many Stones of Jordan summon Diablo Clone.** We found no figure from Blizzard. Diablo Clone is on from the start with a placeholder of 100, and you can choose another number or turn it off (0) on the Settings page.
 
 **What Battle.net had and Sanctuary does not**
 

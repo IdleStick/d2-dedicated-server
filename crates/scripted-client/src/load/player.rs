@@ -52,7 +52,6 @@ pub(crate) struct Player {
     character: String,
     source: Option<IpAddr>,
     /// Where the account is created from.
-    creation_source: Option<IpAddr>,
     registered: bool,
     has_character: bool,
     session: Option<Session>,
@@ -92,12 +91,7 @@ fn unexpected(message: impl std::fmt::Debug) -> Stop {
 }
 
 impl Player {
-    pub(crate) fn new(
-        tag: &str,
-        index: usize,
-        source: Option<IpAddr>,
-        creation_source: Option<IpAddr>,
-    ) -> Self {
+    pub(crate) fn new(tag: &str, index: usize, source: Option<IpAddr>) -> Self {
         // Character names take letters only.
         let number: String = [index / 26 % 26, index % 26]
             .into_iter()
@@ -108,7 +102,6 @@ impl Player {
             account: format!("lt{tag}{index}"),
             character: format!("L{tag}{number}"),
             source,
-            creation_source,
             registered: false,
             has_character: false,
             session: None,
@@ -163,11 +156,7 @@ impl Player {
     }
 
     async fn log_in(&mut self, target: &Target) -> Result<Client, Stop> {
-        let source = match self.registered {
-            true => self.source,
-            false => self.creation_source,
-        };
-        let mut login = Client::connect_from(source, target.realm).await?;
+        let mut login = Client::connect_from(self.source, target.realm).await?;
         if !self.registered {
             let code = login
                 .create_account(&self.account, &target.password)
@@ -177,9 +166,6 @@ impl Player {
                 return Err(refused(("account creation refused with code", code)));
             }
             self.registered = true;
-            if self.source != source {
-                login = Client::connect_from(self.source, target.realm).await?;
-            }
         }
         match login.log_on(&self.account, &target.password).await? {
             LogonResult::Ok => Ok(login),

@@ -379,7 +379,7 @@ async fn settings_are_written_keeping_comments(pool: PgPool) {
     let mut settings = state["settings"].clone();
     settings["realm_name"] = "Tristram".into();
     settings["advertised_address"] = "203.0.113.5".into();
-    settings["gsids"] = json!([1, 2]);
+    settings["game_servers"] = 2.into();
     settings["realm_port"] = 7112.into();
     let backups = pages.folder.path().join("backups").display().to_string();
     settings["backup_folder"] = backups.into();
@@ -399,15 +399,20 @@ async fn settings_are_written_keeping_comments(pool: PgPool) {
     }
 
     let mut broken = settings.clone();
-    broken["gsids"] = json!([1, 1]);
+    broken["game_servers"] = 0.into();
     let refused = answer(pages.send(Method::PUT, "/api/settings", Some(broken)).await).await;
     assert_eq!(
         refused,
         (
             StatusCode::BAD_REQUEST,
-            json!({ "error": "invalid_request", "field": "gsids" })
+            json!({ "error": "invalid_request", "field": "game_servers" })
         )
     );
+    // Two servers hold at most 128 games between them.
+    let mut broken = settings.clone();
+    broken["max_games"] = 129.into();
+    let refused = answer(pages.send(Method::PUT, "/api/settings", Some(broken)).await).await;
+    assert_eq!(refused.1["field"], "max_games");
     let mut broken = settings.clone();
     broken["memory_limit_mb"] = 100.into();
     let refused = answer(pages.send(Method::PUT, "/api/settings", Some(broken)).await).await;

@@ -186,6 +186,7 @@ Settings = {
   ladder_season_months: number | null, // 1 to 1200; null: a new ladder season starts only by hand
   ladder_reset_without_backup: boolean, // the clock may start a season without a backup, with the owner's own database
   character_expiry_days: number | null, // 1 to 36500; characters not played for this long are removed; null: never
+  game_creations_per_hour: number,    // games one address may create per hour; 0: no limit; default 20
   game_dir: string | null,            // the owner's Diablo II 1.14d folder
   version_check_dir: string | null,   // folder with the owner's CheckRevision.mpq
   check_game_version: boolean,        // refuse a client that is not an unchanged 1.14d game; default true
@@ -193,7 +194,11 @@ Settings = {
   advertised_address: string | null,  // public IPv4 address given to players; null = the address they connected to
   realm_port: number, game_port: number,  // only the port of network.realm_bind and ingress_bind; 1 to 65535,
                                           // different, and none of Sanctuary's other ports
-  gsids: number[], game_slots: number, soj_threshold: number | null,
+  game_servers: number,               // servers with GSIDs 1 to this number; at least 1, default 1
+  max_games: number,                  // games at once over all servers; max_games / game_servers (rounded up)
+                                      // must be at most 64; default 64
+  soj_threshold: number,              // Stones of Jordan per Diablo Clone activation; 0 = off; default 100,
+                                      // an UNVERIFIED placeholder, not the original game's figure
   players_command: boolean,            // any player may use /players in a game; default false
   memory_limit_mb: number,            // for all game engines together; at least 256
   backup_folder: string | null,       // backup.folder; null = Sanctuary's own folder

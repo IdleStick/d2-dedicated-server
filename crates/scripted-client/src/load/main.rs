@@ -28,7 +28,6 @@ Usage: realm-load [options]
   --stay <n>           seconds in a game before leaving (default 20)
   --pause <ms>         in the lobby between two games, as a person takes (default 3000)
   --per-address <n>    players that share a source address (default 1; loopback targets only)
-  --create-apart       create accounts from an address of their own, whatever --per-address says
   --vanish-every <n>   every n-th departure is a vanishing without goodbye (default 0: none)
   --silent <n>         hold n connections that say nothing to each of the two ports
   --silent-spread      give every silent connection an address of its own
@@ -50,7 +49,6 @@ struct Options {
     stay: u64,
     pause: u64,
     per_address: usize,
-    create_apart: bool,
     vanish_every: u64,
     silent: usize,
     silent_spread: bool,
@@ -76,7 +74,6 @@ fn parse() -> Result<Option<Options>, SetupError> {
         stay: 20,
         pause: 3000,
         per_address: 1,
-        create_apart: false,
         vanish_every: 0,
         silent: 0,
         silent_spread: false,
@@ -85,7 +82,6 @@ fn parse() -> Result<Option<Options>, SetupError> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--help" | "-h" => return Ok(None),
-            "--create-apart" => options.create_apart = true,
             "--silent-spread" => options.silent_spread = true,
             name => {
                 let wrong = || SetupError::Argument(name.to_owned());
@@ -127,7 +123,6 @@ pub(crate) fn address_of(block: u8, index: usize) -> IpAddr {
 }
 
 const PLAYER_BLOCK: u8 = 10;
-const CREATION_BLOCK: u8 = 11;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -170,11 +165,7 @@ async fn run() -> Result<bool, SetupError> {
     let mut groups: Vec<Vec<Player>> = (0..options.games).map(|_| Vec::new()).collect();
     for index in 0..options.players {
         let source = local.then(|| address_of(PLAYER_BLOCK, index / options.per_address));
-        let creation = match local && options.create_apart {
-            true => Some(address_of(CREATION_BLOCK, index)),
-            false => source,
-        };
-        groups[index % options.games].push(Player::new(&tag, index, source, creation));
+        groups[index % options.games].push(Player::new(&tag, index, source));
     }
 
     let deadline = Instant::now() + Duration::from_secs(options.seconds);

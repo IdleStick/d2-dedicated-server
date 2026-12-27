@@ -372,23 +372,6 @@ async fn a_wrong_version_answer_is_let_in_when_the_check_is_off() {
     harness.stop().await;
 }
 
-#[tokio::test]
-async fn connections_per_address_are_bounded() {
-    let limits = Limits {
-        connections_per_ip: 1,
-        ..Limits::default()
-    };
-    let harness = Harness::start(MemoryStore::default(), limits).await;
-    let _first = Client::connect(harness.address).await.unwrap();
-    Wire::open(harness.address, &[1])
-        .await
-        .unwrap()
-        .closed()
-        .await
-        .unwrap();
-    harness.stop().await;
-}
-
 fn chat_event(message: ServerMessage) -> ChatEvent {
     match message {
         ServerMessage::ChatEvent(event) => event,

@@ -38,6 +38,9 @@ ladder_reset_without_backup = false
 # Characters nobody has played for this many days are removed; their names become free and the
 # account page can bring them back. Battle.net used 90 days. Unset: nothing is ever removed.
 # character_expiry_days = 90
+# How many games one address may create per hour. This protects a public realm from one address
+# filling the game slots. 0: no limit, for a private realm.
+game_creations_per_hour = 20
 
 [network]
 # The unmodified 1.14d client always dials TCP 6112 (realm) and TCP 4000 (games). Other bind
@@ -70,8 +73,10 @@ worker_bind = "127.0.0.1:8210"
 worker_url = "http://127.0.0.1:8210"
 
 [worker]
-# Logical game servers hosted here. Each has its own DClone progression.
-gsids = [1]
+# How many logical game servers run here, numbered 1 upwards (their GSIDs). Each has its own
+# DClone progression, kept when you lower the number and raise it again. One server hosts at most
+# 64 games. (Older files had `gsids` and `game_slots`: delete them, they are no longer known.)
+game_servers = 1
 # Your licensed Diablo II 1.14d installation. Read-only: never copied or written.
 # Unset: the game folder beside the programs or, on Windows, the installed Diablo II. Without one
 # of them no games can be hosted.
@@ -82,13 +87,15 @@ engine_args = []
 # Port 0 picks a free one.
 engine_store_bind = "127.0.0.1:0"
 engine_listen = "127.0.0.1:4001"
-# Games at once per engine, at most 64. The memory limit below decides how many of them fit.
-game_slots = 64
+# Games at once over all the servers, shared out evenly, so max_games / game_servers must not
+# exceed 64: 100 games need 2 servers. The memory limit below decides how many of them fit.
+max_games = 64
 # What the game engines together may take, in MB; at least 256. A game takes about 90 MB. No new
 # game is opened when the next one would not fit; running games are never ended for it.
 memory_limit_mb = 2048
-# Stones of Jordan sold per DClone activation. Unset: DClone is off.
-# soj_threshold = 100
+# Stones of Jordan sold per DClone activation; 0 turns DClone off. 100 is an UNVERIFIED
+# placeholder: no original figure is established, so choose your own.
+soj_threshold = 100
 # Lets any player make a game harder with better rewards by typing /players 2 to 8. The original
 # Battle.net did not allow this.
 players_command = false

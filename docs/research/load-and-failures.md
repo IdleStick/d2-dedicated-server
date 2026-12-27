@@ -15,9 +15,9 @@ sanctuary-server run --config <own realm.toml> --state-dir <temporary folder>
 realm-load --realm 127.0.0.1:<port> --game 127.0.0.1:<port> --players 16 --games 4 --seconds 60
 ```
 
-`realm-load --help` lists the rest (`--per-address`, `--create-apart`, `--vanish-every`, `--silent`, `--pause`).
+`realm-load --help` lists the rest (`--per-address`, `--vanish-every`, `--silent`, `--pause`).
 The server needs `[worker] game_dir`, and `[realm] version_check_dir` with any file named `CheckRevision.mpq`.
-Each player comes from its own loopback address, so that the limits per address act as for separate homes.
+Each player comes from its own loopback address, so that the limits per address act as for separate homes. (The limits on connections and on new accounts per address were removed on 2026-12-27; the drills below were run with them.)
 The failures were made by ending the engine, the postmaster or Sanctuary by process id, and by `POST /api/stop`.
 
 ## Load
@@ -41,9 +41,11 @@ of one processor. No run had a failure except the one marked.
   returned to 120 to 180 MB). What it holds counts against `memory_limit_mb`.
 - **Vanishing without goodbye** (every second departure, 8 players): all came back, no lease or game left.
 - **200 silent connections** to each port, from one address or from 200: players at other addresses logged in and
-  joined as usual. From one address only 32 (realm) and 16 (game) were held at a time.
+  joined as usual. From one address only 32 (realm) and 16 (game) were held at a time.  (Per-address connection limits removed on 2026-12-27.)
 
 ## One home behind one address (32 players, 4 games)
+
+These limits were removed on 2026-12-27; the table is the record of the drill.
 
 | Limit | Seen |
 |---|---|
@@ -93,10 +95,8 @@ Fixed on 2026-12-26, about 3:50 to 4:20 PM PST, and proved with `realm-load` on 
 | Setting | Value | Basis |
 |---|---|---|
 | `GAME_MEMORY_ALLOWANCE` | 90 MB (was 75) | 86 to 89 MB per game with 4 players in 8 or 16 games |
-| `game_slots` | 64, the engine's most (was 8) | The memory limit decides how many games fit |
+| `max_games` (was `game_slots`, per engine) | 64, the engine's most (was 8) | The memory limit decides how many games fit |
 | `memory_limit_mb` | 2048 | With one player each, 24 to 26 games fitted (engine 1,861 to 1,949 MB); the next were refused and the running games went on |
-| Accounts per address and minute | 5 | Keep for the Internet; a LAN party needs a way to raise it |
-| Connections per address | realm 32, game 16 | Keep, unless more than 16 players behind one address are wanted |
 
 ## Not covered
 

@@ -32,6 +32,18 @@ fn absent_default_file_gives_defaults() {
 }
 
 #[test]
+fn game_creations_per_hour_defaults_to_twenty_and_zero_is_accepted() {
+    jailed(|jail| {
+        assert_eq!(RealmConfig::default().realm.game_creations_per_hour, 20);
+        jail.create_file("realm.toml", "[realm]\ngame_creations_per_hour = 0\n")?;
+        let config = load("realm.toml").unwrap();
+        assert_eq!(config.realm.game_creations_per_hour, 0);
+        config.validate().unwrap();
+        Ok(())
+    });
+}
+
+#[test]
 fn environment_overrides_file() {
     jailed(|jail| {
         jail.create_file(
@@ -160,8 +172,11 @@ fn unusable_settings_are_refused() {
             ),
             ("[admin]\nbind = \"0.0.0.0:8110\"\n", "admin.bind"),
             ("[admin]\nbind = \"192.168.1.2:8110\"\n", "admin.bind"),
-            ("[worker]\ngsids = []\n", "worker.gsids"),
-            ("[worker]\ngsids = [2, 2]\n", "worker.gsids"),
+            ("[worker]\nmax_games = 65\n", "worker.max_games"),
+            (
+                "[worker]\ngame_servers = 2\nmax_games = 129\n",
+                "worker.max_games",
+            ),
             (
                 "[worker]\nmemory_limit_mb = 255\n",
                 "worker.memory_limit_mb",
@@ -174,11 +189,56 @@ fn unusable_settings_are_refused() {
                 "{toml}: {error}"
             );
         }
-        jail.create_file("realm.toml", "[worker]\ngsids = [0]\n")?;
-        assert!(matches!(
-            load("realm.toml"),
-            Err(ConfigError::Invalid { .. })
-        ));
+        for toml in ["game_servers = 0", "max_games = 0"] {
+            jail.create_file("realm.toml", &format!("[worker]\n{toml}\n"))?;
+            assert!(matches!(
+                load("realm.toml"),
+                Err(ConfigError::Invalid { .. })
+            ));
+        }
+        Ok(())
+    });
+}
+
+#[test]
+fn games_are_shared_out_over_the_servers() {
+    jailed(|jail| {
+        jail.create_file(
+            "realm.toml",
+            "[worker]\ngame_servers = 4\nmax_games = 100\n",
+        )?;
+        let worker = load("realm.toml").unwrap().worker;
+        assert_eq!(worker.games_per_engine(), 25);
+        let gsids: Vec<i32> = worker.gsids().iter().map(|gsid| gsid.get()).collect();
+        assert_eq!(gsids, [1, 2, 3, 4]);
+        Ok(())
+    });
+}
+
+#[test]
+fn diablo_clone_is_on_unless_the_threshold_is_zero() {
+    jailed(|jail| {
+        assert_eq!(
+            RealmConfig::default().worker.soj_threshold,
+            NonZeroU32::new(100)
+        );
+        jail.create_file("realm.toml", "[worker]\nsoj_threshold = 0\n")?;
+        assert_eq!(load("realm.toml").unwrap().worker.soj_threshold, None);
+        Ok(())
+    });
+}
+
+#[test]
+fn settings_of_older_files_are_refused_by_name() {
+    jailed(|jail| {
+        for key in ["gsids = [1]", "game_slots = 20"] {
+            jail.create_file("realm.toml", &format!("[worker]\n{key}\n"))?;
+            let ConfigError::Invalid { details, .. } = load("realm.toml").unwrap_err() else {
+                panic!("{key} was accepted");
+            };
+            let name = key.split(' ').next().unwrap();
+            assert!(details.contains(name), "{details}");
+        }
         Ok(())
     });
 }

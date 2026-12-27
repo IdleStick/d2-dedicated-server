@@ -6,7 +6,6 @@
 mod game_files;
 mod secret;
 
-use std::collections::BTreeSet;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::num::{NonZeroU16, NonZeroU32};
@@ -46,10 +45,12 @@ const DEFAULT_MAX_CHARACTERS: NonZeroU32 = NonZeroU32::new(18).unwrap();
 pub const MAX_LISTED_CHARACTERS: u32 = 18;
 /// The most games one engine hosts at once.
 pub const MAX_GAME_SLOTS: u32 = 64;
-/// As many as the engine takes: the memory limit is what really holds games back.
-const DEFAULT_GAME_SLOTS: NonZeroU32 = NonZeroU32::new(MAX_GAME_SLOTS).unwrap();
-const DEFAULT_GSID: i64 = 1;
+/// One engine's worth: the memory limit is what really holds games back.
+const DEFAULT_MAX_GAMES: NonZeroU32 = NonZeroU32::new(MAX_GAME_SLOTS).unwrap();
+/// UNVERIFIED placeholder: the original threshold is not established, so it stays a setting.
+const DEFAULT_SOJ_THRESHOLD: NonZeroU32 = NonZeroU32::new(100).unwrap();
 const DEFAULT_HISTORY_DAYS: NonZeroU32 = NonZeroU32::new(365).unwrap();
+const DEFAULT_GAME_CREATIONS_PER_HOUR: u32 = 20;
 const DEFAULT_MEMORY_LIMIT_MB: u32 = 2048;
 const DEFAULT_BACKUPS_KEPT: NonZeroU32 = NonZeroU32::new(7).unwrap();
 /// In the state directory.
@@ -78,10 +79,7 @@ pub enum ConfigError {
     #[error("{key} must be \"auto\" or a reachable address, not the unspecified address")]
     UnspecifiedAdvertised { key: &'static str },
     #[error("{key} {problem}")]
-    Setting {
-        key: &'static str,
-        problem: &'static str,
-    },
+    Setting { key: &'static str, problem: String },
 }
 
 /// Where the config file comes from.
@@ -237,7 +235,12 @@ impl RealmConfig {
     }
 
     fn check_settings(&self) -> Result<(), ConfigError> {
-        let reject = |key, problem| Err(ConfigError::Setting { key, problem });
+        let reject = |key, problem: &str| {
+            Err(ConfigError::Setting {
+                key,
+                problem: problem.to_owned(),
+            })
+        };
         if self.realm.name.trim().is_empty() {
             return reject("realm.name", "must not be empty");
         }
@@ -268,12 +271,16 @@ impl RealmConfig {
         if longer(self.realm.character_expiry_days, MAX_EXPIRY_DAYS) {
             return reject("realm.character_expiry_days", "must be at most 36500");
         }
-        let gsids = &self.worker.gsids;
-        if gsids.is_empty() {
-            return reject("worker.gsids", "must name at least one GSID");
-        }
-        if gsids.iter().collect::<BTreeSet<_>>().len() != gsids.len() {
-            return reject("worker.gsids", "must not repeat a GSID");
+        if self.worker.games_per_engine() > MAX_GAME_SLOTS {
+            return Err(ConfigError::Setting {
+                key: "worker.max_games",
+                problem: format!(
+                    "an engine hosts at most {MAX_GAME_SLOTS} games: with {} games, \
+                     worker.game_servers must be at least {}",
+                    self.worker.max_games,
+                    self.worker.max_games.get().div_ceil(MAX_GAME_SLOTS)
+                ),
+            });
         }
         if self.worker.memory_limit_mb < MIN_MEMORY_LIMIT_MB {
             return reject("worker.memory_limit_mb", "must be at least 256");
@@ -382,6 +389,8 @@ pub struct RealmSection {
     pub ladder_reset_without_backup: bool,
     /// Characters nobody has played for this long are removed. Unset: none ever is.
     pub character_expiry_days: Option<NonZeroU32>,
+    /// How many games one address may create in an hour. 0: no limit.
+    pub game_creations_per_hour: u32,
 }
 
 impl RealmSection {
@@ -409,6 +418,7 @@ impl Default for RealmSection {
             ladder_season_months: None,
             ladder_reset_without_backup: false,
             character_expiry_days: None,
+            game_creations_per_hour: DEFAULT_GAME_CREATIONS_PER_HOUR,
         }
     }
 }
@@ -501,8 +511,11 @@ impl Default for InternalConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorkerConfig {
-    /// The logical game servers this worker hosts.
-    pub gsids: Vec<Gsid>,
+    /// How many logical game servers this worker hosts. They get GSIDs 1 to this number, so a
+    /// server keeps its identity and Diablo Clone progress when the number is lowered and raised.
+    pub game_servers: NonZeroU32,
+    /// Games at once, over all the servers.
+    pub max_games: NonZeroU32,
     /// The owner's licensed 1.14d installation. Read-only: never copied from or written to.
     /// Without it no games can be hosted.
     pub game_dir: Option<PathBuf>,
@@ -512,8 +525,9 @@ pub struct WorkerConfig {
     /// Where the engine reaches the worker's save store. Port 0 picks a free one.
     pub engine_store_bind: SocketAddr,
     pub engine_listen: SocketAddr,
-    pub game_slots: NonZeroU32,
-    /// Stones of Jordan sold per DClone activation. Absent: DClone is off.
+    /// Stones of Jordan sold per DClone activation. Written as 0: DClone is off. The default is
+    /// an UNVERIFIED placeholder, not the original game's value.
+    #[serde(deserialize_with = "zero_is_off")]
     pub soj_threshold: Option<NonZeroU32>,
     /// Lets any player use the `/players` chat command, which Battle.net did not have.
     pub players_command: bool,
@@ -521,7 +535,25 @@ pub struct WorkerConfig {
     pub memory_limit_mb: u32,
 }
 
+fn zero_is_off<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<NonZeroU32>, D::Error> {
+    Ok(NonZeroU32::new(u32::deserialize(deserializer)?))
+}
+
 impl WorkerConfig {
+    /// The GSIDs of the servers this worker hosts.
+    pub fn gsids(&self) -> Vec<Gsid> {
+        (1..=i64::from(self.game_servers.get()))
+            .filter_map(|gsid| Gsid::new(gsid).ok())
+            .collect()
+    }
+
+    /// The games one engine hosts: the total shared out over the servers, rounded up.
+    pub fn games_per_engine(&self) -> u32 {
+        self.max_games.get().div_ceil(self.game_servers.get())
+    }
+
     /// The engine to start, for a program at `executable`.
     pub fn engine_path(&self, executable: &Path) -> PathBuf {
         self.engine_program.clone().unwrap_or_else(|| {
@@ -535,14 +567,14 @@ impl WorkerConfig {
 impl Default for WorkerConfig {
     fn default() -> Self {
         Self {
-            gsids: Gsid::new(DEFAULT_GSID).into_iter().collect(),
+            game_servers: NonZeroU32::MIN,
+            max_games: DEFAULT_MAX_GAMES,
             game_dir: None,
             engine_program: None,
             engine_args: Vec::new(),
             engine_store_bind: loopback(0),
             engine_listen: loopback(ENGINE_PORT),
-            game_slots: DEFAULT_GAME_SLOTS,
-            soj_threshold: None,
+            soj_threshold: Some(DEFAULT_SOJ_THRESHOLD),
             players_command: false,
             memory_limit_mb: DEFAULT_MEMORY_LIMIT_MB,
         }

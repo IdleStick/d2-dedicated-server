@@ -90,15 +90,15 @@ struct Real<'a> {
 impl Steps for Real<'_> {
     async fn engines_closed(&self) -> bool {
         // Without a game folder no engine runs, and none will say that it has ended.
-        let gsids: &[Gsid] = match self.context.config.game_path(&self.updater.executable) {
-            Some(_) => &self.context.config.worker.gsids,
-            None => &[],
+        let gsids: Vec<Gsid> = match self.context.config.game_path(&self.updater.executable) {
+            Some(_) => self.context.config.worker.gsids(),
+            None => Vec::new(),
         };
         let deadline = Instant::now() + ORDER_DEADLINE;
         loop {
             let closed = {
                 let directory = self.control.directory();
-                directory.shutdowns.closed_for_update(gsids)
+                directory.shutdowns.closed_for_update(&gsids)
                     && directory.games(Instant::now()).is_empty()
             };
             if closed {

@@ -15,7 +15,7 @@ Status: Accepted 2026-12-26 (owner delegated the decision)
 1. Store `H1` encrypted with an authenticated cipher (AES-256-GCM or XChaCha20-Poly1305). The key is supplied from outside the database, and each record is bound to its account id. A stolen database backup alone then reveals nothing.
 2. Record the scheme with each credential (`accounts.credential_scheme`), so it can change without a schema change.
 3. Never log `H1`, login proofs or tokens. Keep them out of `Debug` output.
-4. Rate-limit logins and account creation per account and per address.
+4. Rate-limit logins and account creation per account and per address. (Update 2026-12-27: the per-address limit on account creation was removed.)
 5. There are no administrator accounts ([ADR 0012](0012-no-administrator-login.md)), so nothing else needs a password.
 6. Tell players to use a password they use nowhere else.
 
