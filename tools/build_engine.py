@@ -122,7 +122,9 @@ def describe_source(server):
         "  never dropped, so the quest The Golden Bird could not be started.\n"
         "- As in the original, a client may report the end of an act's cutscene before the new act has\n"
         "  loaded. Before, that report was lost and the player could use no portal for the rest of the\n"
-        "  game.\n\n"
+        "  game.\n"
+        "- As in the original, a skill used on an object or an item (Telekinesis) can follow another cast\n"
+        "  at once. Before, it was dropped until the last cast's animation had ended.\n\n"
         "## Rebuilding\n\n"
         "With Git, Python 3 and Rust installed, run `python rebuild/tools/build_engine.py`. The program\n"
         "appears in `rebuild/target/engine/bin`.\n",

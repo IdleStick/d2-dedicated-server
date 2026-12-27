@@ -31,7 +31,7 @@ The program is named **Sanctuary** (owner's decision, 2026-12-26). State of 2026
 
 The GitHub workflows (`CI`) ran green on Windows and Linux for 0.3.1 on 2026-12-27: format, clippy, all tests, the live PostgreSQL tests and the admin pages. The jobs that build the packages do not run there, because the installers carry Diablo II's files, which only the owner has. The Linux packages (`.deb`, `.tar.gz`) with the game files are not built or tested yet; the Linux column above is about 0.2.0.
 
-Not released yet, for 0.3.4: Ladder 0, the CPU and memory graphs and notices of the admin pages, the warning about an imported character's items, the `/whois` text of an Expansion player, and changes to the engine (less memory, the cube at an open stash, the Jade Figurine, and the early end of an act's cutscene; listed in [REUSE_LEDGER.md](REUSE_LEDGER.md)). They passed the tests on Windows. No real client has tried them, and the engine's memory use on Linux was not measured.
+Not released yet, for 0.3.4: Ladder 0, the CPU and memory graphs and notices of the admin pages, the warning about an imported character's items, the `/whois` text of an Expansion player, and changes to the engine (less memory, the cube at an open stash, the Jade Figurine, the early end of an act's cutscene, and Telekinesis right after another cast; listed in [REUSE_LEDGER.md](REUSE_LEDGER.md)). They passed the tests on Windows. No real client has tried them, and the engine's memory use on Linux was not measured.
 
 ## Not verified
 

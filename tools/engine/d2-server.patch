@@ -461,7 +461,7 @@ index 10a598a..b47603d 100644
          let (noxp, notc) = (summon.has_flag(id, super::combat::summon::uflag::NOXP), summon.has_flag(id, super::combat::summon::uflag::NOTC));
          let (mut ai_argument, mut ai_argument2) = (0, 0);
 diff --git a/crates/d2-server-game/src/monster/summon.rs b/crates/d2-server-game/src/monster/summon.rs
-index fe8ca4c..c9d6619 100644
+index fe8ca4c..7e832df 100644
 --- a/crates/d2-server-game/src/monster/summon.rs
 +++ b/crates/d2-server-game/src/monster/summon.rs
 @@ -45,12 +45,17 @@ const ALLY_INFO_PERIOD: u32 = 30;
@@ -482,7 +482,59 @@ index fe8ca4c..c9d6619 100644
  /// Summon flags for loot, experience and revival.
  pub(crate) mod uflag {
      pub(crate) const NOTC: u32 = 1;
-@@ -2087,6 +2092,14 @@ impl Ctx<'_> {
+@@ -1771,29 +1776,20 @@ impl Ctx<'_> {
+ 
+     // Pet updates and skill targets.
+ 
+-    /// Classic town movement, including a portal exit, can be interrupted
+-    /// by an item or object cast. Skill startup still checks town permission.
+-    fn can_start_static_skill(&self, player: UnitId) -> bool {
+-        let mode = self.u(player).mode;
+-        self.combat_rules().is_some()
+-            && (matches!(mode, pmode::NEUTRAL | pmode::TOWN_NEUTRAL | pmode::WALK | pmode::RUN)
+-                || mode == pmode::TOWN_WALK && !self.st.rules.native_d2r)
+-    }
+-
+     /// Start the selected hand's skill on a ground item using its position as the target point.
+     pub(crate) fn skill_on_ground_item_hand(&mut self, player: UnitId, left: bool, guid: u32) {
+         let Some(item) = self.st.loot.as_ref().and_then(|l| l.find(guid).map(|i| &l.items[i])) else { return };
+         let (pos, room) = (item.item.pos, item.room);
+         let Some(selected) = self.begin_skill_command(player, left, pos, room) else { return };
+-        if !self.can_start_static_skill(player) {
+-            return;
+-        }
+         let Some(arms) = self.st.combat.arms.get(&player).cloned() else { return };
+         let Ok(skill_id) = self.cast_usability_hand(player, left, selected) else { return };
+         // Item targets require `TargetItem` (flag byte 3 bit 3).
+         if !self.skill_row(skill_id).target_item() {
+             return;
+         }
++        if !self.can_start_skill_command(player, skill_id) {
++            return;
++        }
+         self.cancel_interaction(player);
+         self.st.combat.summon.item_target.insert(player, guid);
+         self.st.combat.sorc.cursor.insert(player, pos);
+@@ -1804,15 +1800,15 @@ impl Ctx<'_> {
+     pub(crate) fn skill_on_object_hand(&mut self, player: UnitId, left: bool, guid: u32) {
+         let Some(&SkillObject { pos, targetable }) = self.st.combat.summon.skill_objects.get(&guid) else { return };
+         let Some(selected) = self.begin_skill_command(player, left, pos, None) else { return };
+-        if !self.can_start_static_skill(player) {
+-            return;
+-        }
+         let Some(arms) = self.st.combat.arms.get(&player).cloned() else { return };
+         let Ok(skill_id) = self.cast_usability_hand(player, left, selected) else { return };
+         // Object targets also require `TargetItem` (flag byte 3 bit 3).
+         if !self.skill_row(skill_id).target_item() {
+             return;
+         }
++        if !self.can_start_skill_command(player, skill_id) {
++            return;
++        }
+         self.cancel_interaction(player);
+         // The click still starts mode processing. Target validation clears an
+         // unselectable object before the start function tests for a target.
+@@ -2087,6 +2083,14 @@ impl Ctx<'_> {
          if t.monster_type != 0 {
              self.set_monster_data_flags(unit, t.monster_type, true);
          }
