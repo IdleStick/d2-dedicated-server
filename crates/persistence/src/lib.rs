@@ -35,7 +35,7 @@ pub use outbox::OutboxMessage;
 pub use saves::{
     CharacterSaveRepository, CommittedSave, RETAINED_SAVE_VERSIONS, SaveCommit, SojSale, StoredSave,
 };
-pub use seasons::{PastSeason, Season, SeasonStore};
+pub use seasons::{PastSeason, Season, SeasonStore, season_name};
 pub use servers::{
     GameRepository, GameServer, GameServerRepository, NewGame, Worker, WorkerRepository,
 };

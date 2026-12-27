@@ -116,14 +116,14 @@ takes games.
 | Request | Answer |
 |---|---|
 | `GET /api/ladder` | `Ladder` |
-| `GET /api/ladder/board?season=&edition=&mode=` | The best 100 of one board, `LadderEntry[]`. `edition` is `classic` or `expansion`, `mode` is `softcore` or `hardcore`. Without `season`, the running one |
-| `POST /api/ladder/reset` `{without_backup: bool}` | `{}` at once; `running` and `last_reset` tell the outcome. A backup is made, ladder games end, then the season is closed in one step: every ladder character becomes non-ladder and the standings are kept. 409 `reset_running`, or `backup_confirmation_needed` with the owner's own database and `without_backup` false. Audit action `ladder_reset` |
+| `GET /api/ladder/board?season=&edition=&mode=` | The best 100 of one board, `LadderEntry[]`. `edition` is `classic` or `expansion`, `mode` is `softcore` or `hardcore`. Without `season`, the running one. `season` is the number shown as "Ladder N" |
+| `POST /api/ladder/reset` `{without_backup: bool}` | `{}` at once; `running` and `last_reset` tell the outcome. A backup is made, ladder games end, then the running ladder is closed in one step: every ladder character becomes non-ladder and the standings are kept. 409 `reset_running`, or `backup_confirmation_needed` with the owner's own database and `without_backup` false. Audit action `ladder_reset`, target `ladder_season` with the number of the ladder that ended and its name ("Ladder 0") |
 | `GET /api/accounts/{id}/removed` | The deleted and expired characters of an account, the latest 100, `Removed[]` |
 | `POST /api/characters/{id}/bring-back` `{reason}` | Gives a removed character back to its account as last saved. 409 `name_taken` or `character_limit`. Audit action `bring_back_character` |
 
 ```ts
-Ladder = { season: { number: number, started_at: string },
-           next_reset: string | null,   // null: seasons start only by hand
+Ladder = { season: { number: number, started_at: string },  // shown as "Ladder N"; 0 on a realm that never reset: the unofficial first ladder, and the reset starts Ladder 1
+           next_reset: string | null,   // null: the next ladder starts only by hand
            running: boolean,            // a reset is under way
            last_reset: { at: string,    // the last attempt since the program started
                          failed: null | 'backup_confirmation_needed' | 'backup_failed' | 'games_did_not_end' | 'unavailable' } | null,

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, type Ladder, type Modes } from '../api'
 import { Action, Field, Loaded, Table, useLoad } from '../ui'
-import { className, time, words } from '../words'
+import { className, ladderName, time, words } from '../words'
 
 const EDITIONS: Modes['edition'][] = ['expansion', 'classic']
 const CHARACTER_MODES: Modes['character_mode'][] = ['softcore', 'hardcore']
@@ -9,7 +9,7 @@ const CHARACTER_MODES: Modes['character_mode'][] = ['softcore', 'hardcore']
 // Why a reset did not happen (apps/control/src/season.rs).
 const FAILURES: Record<string, string> = {
   backup_confirmation_needed:
-    'Sanctuary makes no backup of your own database. Start the season here, or allow it in Settings.',
+    'Sanctuary makes no backup of your own database. Start the new ladder here, or allow it in Settings.',
   backup_failed: 'The backup could not be made.',
   games_did_not_end: 'Some ladder games did not end in time.',
 }
@@ -33,30 +33,37 @@ export function LadderPage() {
 
 function Season({ ladder, reload }: { ladder: Ladder; reload: () => void }) {
   const { season, next_reset, running, last_reset } = ladder
+  const next = ladderName(season.number + 1)
   return (
     <>
       <p>
-        Season {season.number}, since {time(season.started_at)}.{' '}
-        {next_reset === null ? 'The next one starts only when you start it.' : `The next one starts ${time(next_reset)}.`}{' '}
+        {ladderName(season.number)}, since {time(season.started_at)}.{' '}
+        {next_reset === null ? `${next} starts only when you start it.` : `${next} starts ${time(next_reset)}.`}{' '}
         <a href="#/settings">Change this</a>.
       </p>
+      {season.number === 0 && (
+        <p>
+          Ladder 0 is the unofficial first ladder: ladder characters work and its standings are kept. Start Ladder 1
+          when you want the official ladder to begin.
+        </p>
+      )}
       {running && (
         <p className="notice warn" role="status">
-          A new season is being started: ladder games are ending.
+          {next} is being started: ladder games are ending.
         </p>
       )}
       {!running && last_reset?.failed && (
         <p className="notice bad" role="alert">
-          No new season was started at {time(last_reset.at)}, and nothing was changed.{' '}
+          {next} was not started at {time(last_reset.at)}, and nothing was changed.{' '}
           {FAILURES[last_reset.failed] ?? 'The log says why.'}
         </p>
       )}
       {!running && (
         <Action
-          label="Start a new season now"
-          title="Start a new season now?"
-          message="Every ladder character, dead ones too, becomes a non-ladder character and keeps everything it has. The ladder starts empty, and today's standings are kept here. Running ladder games end: their players are disconnected after their characters are saved. This cannot be undone here."
-          confirm="Start season"
+          label={`Start ${next}`}
+          title={`Start ${next}?`}
+          message="Every ladder character, dead ones too, becomes a non-ladder character and keeps everything it has. The ladder starts empty, and the standings of {ladderName(season.number)} are kept here. Running ladder games end: their players are disconnected after their characters are saved. This cannot be undone here."
+          confirm={`Start ${next}`}
           danger
           run={(data) => api.resetLadder(data.get('without_backup') === 'on')}
           done={reload}
@@ -90,12 +97,12 @@ function Board({ ladder }: { ladder: Ladder }) {
       <h2>Standings</h2>
       <div className="row">
         <label>
-          Season{' '}
+          Ladder{' '}
           <select value={season} onChange={(e) => setSeason(e.target.value)}>
-            <option value="">{ladder.season.number} (running)</option>
+            <option value="">{ladderName(ladder.season.number)} (running)</option>
             {ladder.past.map((past) => (
               <option key={past.number} value={past.number}>
-                {past.number}, ended {time(past.ended_at)}
+                {ladderName(past.number)}, ended {time(past.ended_at)}
               </option>
             ))}
           </select>

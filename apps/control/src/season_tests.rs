@@ -143,9 +143,9 @@ async fn a_reset_moves_row_and_save_and_keeps_the_standings(pool: PgPool) {
     );
     assert_eq!(found(store, owner.id).await.1, 1, "others are not touched");
     let season = store.season().await.unwrap();
-    assert_eq!((season.number, season.closed), (2, false));
+    assert_eq!((season.number, season.closed), (1, false));
     let board = store
-        .standings(1, Edition::Expansion, CharacterMode::Softcore, 10)
+        .standings(0, Edition::Expansion, CharacterMode::Softcore, 10)
         .await
         .unwrap();
     assert_eq!(
@@ -191,7 +191,7 @@ async fn a_reset_moves_row_and_save_and_keeps_the_standings(pool: PgPool) {
     assert_eq!(entry.get::<String, _>("n"), "2");
     // A second reset of the season that ended.
     assert!(matches!(
-        store.reset_season(1, &audit()).await,
+        store.reset_season(0, &audit()).await,
         Err(PersistenceError::NotFound)
     ));
 }
@@ -208,7 +208,7 @@ async fn a_reset_that_cannot_finish_changes_nothing(pool: PgPool) {
     let unchanged = async || {
         assert_eq!(found(store, climber).await, (Progression::Ladder, 1, true));
         let season = store.season().await.unwrap();
-        assert_eq!((season.number, season.closed), (1, false));
+        assert_eq!((season.number, season.closed), (0, false));
     };
 
     assert!(matches!(
@@ -229,7 +229,7 @@ async fn a_reset_that_cannot_finish_changes_nothing(pool: PgPool) {
     unchanged().await;
     // The transaction itself refuses as well, with whatever it had already done undone.
     assert!(matches!(
-        store.reset_season(1, &audit()).await,
+        store.reset_season(0, &audit()).await,
         Err(PersistenceError::LeaseHeld)
     ));
     unchanged().await;

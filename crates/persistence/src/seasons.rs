@@ -13,6 +13,13 @@ use crate::ladder::entry_from;
 use crate::saves::{fence_idle_character, insert_save, prune_saves, without_ladder_flag};
 use crate::{LadderEntry, NewAuditEntry, PersistenceError, PgStore};
 
+/// What a season is called to people. Season 0 is the unofficial first ladder, which the owner
+/// ends by hand to start the official Ladder 1.
+#[must_use]
+pub fn season_name(number: i32) -> String {
+    format!("Ladder {number}")
+}
+
 /// The running season.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Season {

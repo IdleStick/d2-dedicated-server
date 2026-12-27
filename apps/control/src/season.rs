@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use realm_backup::{BackupError, Backups};
-use realm_persistence::{NewAuditEntry, PersistenceError};
+use realm_persistence::{NewAuditEntry, PersistenceError, season_name};
 use realm_service::with_causes;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -31,9 +31,18 @@ const SCHEDULE_CHECK: Duration = Duration::from_secs(15);
 const WARNING_SECONDS: i64 = 5 * 60;
 /// After a reset by the clock that failed. Each attempt disconnects the ladder players.
 const RETRY_AFTER: Duration = Duration::from_secs(60 * 60);
-const STARTING: &str = "The ladder season is ending now. Running ladder games end, and ladder \
-                        characters become non-ladder ones.";
-const FINISHED: &str = "A new ladder season has begun.";
+
+fn starting_line(number: i32) -> String {
+    format!(
+        "{} is ending now. Running ladder games end, and ladder characters become non-ladder \
+         ones.",
+        season_name(number)
+    )
+}
+
+fn finished_line(next: i32) -> String {
+    format!("{} has begun.", season_name(next))
+}
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ResetError {
@@ -155,15 +164,18 @@ impl Seasons {
             _ if without_backup => None,
             _ => return Err(ResetError::NeedsConfirmation),
         };
-        self.control.announce_season(STARTING);
+        self.control.announce_season(&starting_line(season.number));
         store.close_ladder().await?;
-        let name = format!("Season {}", season.number);
+        let name = season_name(season.number);
         let target = season.number;
         let mut audit = audit_entry("ladder_reset", "ladder_season", target, Some(&name), None);
         audit.metadata["backup"] = json!(backup);
         let result = self.end_games_and_commit(season.number, &audit).await;
         match result {
-            Ok(_) => self.control.presence().announce(FINISHED.to_owned()),
+            Ok(_) => self
+                .control
+                .presence()
+                .announce(finished_line(season.number + 1)),
             // A database that cannot be asked now is asked again by the schedule.
             Err(_) => {
                 if let Err(error) = store.reopen_ladder().await {
@@ -257,8 +269,9 @@ impl Seasons {
             if left <= WARNING_SECONDS && *warned != Some(season.number) {
                 let minutes = (left + 59) / 60;
                 self.control.announce_season(&format!(
-                    "The ladder season ends in {minutes} minutes. Running ladder games will then \
-                     end, and ladder characters become non-ladder ones."
+                    "{} ends in {minutes} minutes. Running ladder games will then end, and \
+                     ladder characters become non-ladder ones.",
+                    season_name(season.number)
                 ));
                 *warned = Some(season.number);
             }
@@ -273,5 +286,17 @@ impl Seasons {
             .and_then(|last| last.failed)
             .map(|_| Instant::now() + RETRY_AFTER);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seasons_are_named_by_their_number_and_the_first_is_zero() {
+        assert_eq!(season_name(0), "Ladder 0");
+        assert_eq!(finished_line(1), "Ladder 1 has begun.");
+        assert!(starting_line(0).starts_with("Ladder 0 is ending now."));
     }
 }

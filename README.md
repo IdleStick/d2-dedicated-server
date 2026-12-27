@@ -48,7 +48,7 @@ It installs as one program. It brings its own database, runs in the background, 
 | ✅ | Classic and Expansion, softcore and hardcore, ladder and non-ladder, and converting a Classic character to Expansion |
 | ✅ | Chat channels, whispers (`/w`), emotes (`/me`), `/join`, `/who`, `/whois` and the Squelch button |
 | ✅ | Channel operators who can kick and ban, and moderators for the whole realm |
-| ✅ | Ladder seasons, started by hand or every so many months. Characters move to non-ladder with everything they own, and the final standings are kept |
+| ✅ | Ladders (Ladder 0 is the unofficial first one; the official Ladder 1 and each later one are started by hand or every so many months). Characters move to non-ladder with everything they own, and the final standings are kept |
 | ✅ | Game list, games with passwords, and the ladder board with search |
 | ✅ | Normal, Nightmare and Hell, open only to characters that have earned them |
 | ✅ | Characters that do not match a game are refused in the client's own words |

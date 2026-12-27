@@ -8,7 +8,7 @@ const ERRORS: Record<ErrorKind, string> = {
   character_in_use: 'This character is in a game. Kick it or wait until it leaves, then try again.',
   backups_not_supported: 'Sanctuary makes no backups of your own database server.',
   backup_from_newer_version: 'This backup was made by a newer Sanctuary. Update Sanctuary first.',
-  reset_running: 'A new season is already being started.',
+  reset_running: 'A new ladder is already being started.',
   backup_confirmation_needed: 'Sanctuary makes no backup here. Confirm that you want to go on without one.',
   name_taken: 'Another character has this name now.',
   character_limit: 'This account has no room for another character.',
@@ -22,6 +22,9 @@ const ERRORS: Record<ErrorKind, string> = {
   offline: 'Sanctuary is not answering. Check that it is running.',
   unexpected: 'Sanctuary gave an answer these pages do not understand. Restart Sanctuary.',
 }
+
+// Ladder 0 is the unofficial first ladder; the owner starts the official Ladder 1 by hand.
+export const ladderName = (number: number) => `Ladder ${number}`
 
 export const errorText = (error: ApiError) => ERRORS[error.kind]
 

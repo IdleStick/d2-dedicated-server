@@ -992,3 +992,86 @@ async fn the_ladder_ranks_by_experience_and_then_by_who_was_first(pool: PgPool) 
         (2, 500, 5)
     );
 }
+
+/// The migration before the one that numbers the first season 0.
+const BEFORE_LADDER_ZERO: i64 = 5;
+
+async fn migrate_to(pool: &PgPool, version: i64) {
+    sqlx::migrate!("./migrations")
+        .run_to(version, pool)
+        .await
+        .unwrap();
+}
+
+async fn season_numbers(pool: &PgPool) -> Vec<(i32, bool)> {
+    sqlx::query("SELECT number, ended_at IS NULL AS running FROM ladder_seasons ORDER BY number")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| (row.get("number"), row.get("running")))
+        .collect()
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires PostgreSQL via DATABASE_URL, see docs/DEVELOPMENT.md"]
+async fn a_realm_that_never_reset_has_its_running_season_renumbered_to_zero(pool: PgPool) {
+    migrate_to(&pool, BEFORE_LADDER_ZERO).await;
+    assert_eq!(season_numbers(&pool).await, [(1, true)]);
+    let store = PgStore::from(pool.clone());
+    store.migrate().await.unwrap();
+    assert_eq!(season_numbers(&pool).await, [(0, true)]);
+    assert_eq!(store.season().await.unwrap().number, 0);
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires PostgreSQL via DATABASE_URL, see docs/DEVELOPMENT.md"]
+async fn a_realm_that_reset_before_keeps_its_season_numbers(pool: PgPool) {
+    migrate_to(&pool, BEFORE_LADDER_ZERO).await;
+    sqlx::query("UPDATE ladder_seasons SET ended_at = now() WHERE number = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO ladder_seasons (number) VALUES (2)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let store = PgStore::from(pool.clone());
+    store.migrate().await.unwrap();
+    assert_eq!(season_numbers(&pool).await, [(1, false), (2, true)]);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires PostgreSQL via DATABASE_URL, see docs/DEVELOPMENT.md"]
+async fn a_fresh_realm_starts_at_ladder_zero_and_a_reset_makes_ladder_one(pool: PgPool) {
+    let store = PgStore::from(pool.clone());
+    assert_eq!(store.season().await.unwrap().number, 0);
+    let owner = account("owner");
+    store.create_account(&owner).await.unwrap();
+    let mut new = character(owner.id, "climber");
+    new.modes.progression = Progression::Ladder;
+    new.summary.experience = 500;
+    create(&store, &new).await.unwrap();
+
+    let audit = NewAuditEntry {
+        actor: "test".to_owned(),
+        action: "ladder_reset".to_owned(),
+        target_type: "ladder_season".to_owned(),
+        target_id: "0".to_owned(),
+        reason: None,
+        expires_at: None,
+        metadata: serde_json::json!({}),
+    };
+    assert_eq!(store.reset_season(0, &audit).await.unwrap(), 1);
+
+    assert_eq!(season_numbers(&pool).await, [(0, false), (1, true)]);
+    let kept = store
+        .standings(0, Edition::Expansion, CharacterMode::Softcore, 10)
+        .await
+        .unwrap();
+    assert_eq!(
+        kept.iter().map(|e| &*e.name).collect::<Vec<_>>(),
+        ["CLIMBER"]
+    );
+    assert_eq!(store.past_seasons().await.unwrap()[0].number, 0);
+}

@@ -83,15 +83,15 @@ const FIELDS: Record<Key, { label: string; hint?: string; type?: string; require
     min: 1,
   },
   ladder_season_months: {
-    label: 'Start a new ladder season every … months',
-    hint: 'Leave empty to start one only by hand, on the Ladder page. A new season turns every ladder character into a non-ladder one. If the date has already passed, it happens right after the restart.',
+    label: 'Start the next ladder every … months',
+    hint: 'Leave empty to start one only by hand, on the Ladder page. A new ladder turns every ladder character into a non-ladder one. If the date has already passed, it happens right after the restart.',
     type: 'number',
     min: 1,
     max: 1200,
   },
   ladder_reset_without_backup: {
-    label: 'Start seasons by the clock without a backup',
-    hint: 'Only matters with your own database server, which Sanctuary cannot back up. Without this tick, the clock does not start a season there.',
+    label: 'Start ladders by the clock without a backup',
+    hint: 'Only matters with your own database server, which Sanctuary cannot back up. Without this tick, the clock does not start a ladder there.',
     type: 'checkbox',
   },
   character_expiry_days: {

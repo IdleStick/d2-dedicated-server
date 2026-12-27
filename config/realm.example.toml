@@ -30,7 +30,7 @@ max_characters_per_account = 18
 allow_account_creation = true
 # The player history (logins, characters, games, with the address) is deleted after this many days.
 player_history_days = 365
-# A new ladder season starts by itself when the running one is this many months old: every ladder
+# The next ladder (after Ladder 0, Ladder 1) starts by itself when the running one is this many months old: every ladder
 # character becomes a non-ladder one and keeps what it owns. Unset: only by hand, on the Ladder page.
 # ladder_season_months = 6
 # With your own database server there are no backups: true lets the timed reset run all the same.

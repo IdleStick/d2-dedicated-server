@@ -186,12 +186,12 @@ export const settings: SettingsState = {
 }
 
 export const ladder: Ladder = {
-  season: { number: 2, started_at: EARLIER },
+  season: { number: 1, started_at: EARLIER },
   next_reset: null,
   running: false,
   last_reset: null,
   backups: true,
-  past: [{ number: 1, started_at: '2026-06-01T00:00:00Z', ended_at: EARLIER }],
+  past: [{ number: 0, started_at: '2026-06-01T00:00:00Z', ended_at: EARLIER }],
 }
 
 export const board: LadderEntry[] = [

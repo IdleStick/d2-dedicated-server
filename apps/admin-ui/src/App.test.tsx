@@ -181,21 +181,30 @@ test('a folder is chosen through the app window, which says when it cannot be us
   expect(screen.getByText(/could not be given access.*Modify/)).toBeDefined()
 })
 
-test('a new season is asked about first, and without backups has to be confirmed as such', async () => {
+test('Ladder 0 is called unofficial, and starting Ladder 1 is asked about first and, without backups, confirmed as such', async () => {
   location.hash = '#/ladder'
   const sent = serve({
-    'GET /api/ladder': [{ ...ladder, backups: false }],
+    'GET /api/ladder': [{ ...ladder, season: { number: 0, started_at: ladder.season.started_at }, past: [], backups: false }],
     'GET /api/ladder/board': [[]],
     'POST /api/ladder/reset': [{}],
   })
   render(<App />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Start a new season now' }))
-  const dialog = screen.getByRole('dialog', { name: 'Start a new season now?' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Start Ladder 1' }))
+  const dialog = screen.getByRole('dialog', { name: 'Start Ladder 1?' })
   expect(sent.some((r) => r.route === 'POST /api/ladder/reset')).toBe(false)
   fireEvent.click(within(dialog).getByRole('checkbox'))
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Start season' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Start Ladder 1' }))
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(sent.find((r) => r.route === 'POST /api/ladder/reset')?.body).toEqual({ without_backup: true })
+})
+
+test('after a reset the button starts the next numbered ladder and the old one is in the list', async () => {
+  location.hash = '#/ladder'
+  serve({ 'GET /api/ladder': [ladder], 'GET /api/ladder/board': [[]] })
+  render(<App />)
+  expect(await screen.findByRole('button', { name: 'Start Ladder 2' })).toBeDefined()
+  expect(screen.queryByText(/unofficial/)).toBeNull()
+  expect(screen.getByRole('option', { name: /^Ladder 0, ended/ })).toBeDefined()
 })
 
 test('the player history says in words who did what, and hides no refusal', async () => {
