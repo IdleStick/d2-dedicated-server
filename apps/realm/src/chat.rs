@@ -13,6 +13,9 @@ use crate::registry::{Registry, Session, SessionId, State};
 
 const DEFAULT_CHANNEL: &str = "Diablo II";
 const DEFAULT_EXPANSION_CHANNEL: &str = "Lord of Destruction";
+/// What `/whois` calls the programs, as Battle.net does.
+const CLASSIC_PRODUCT: &str = "Diablo II";
+const EXPANSION_PRODUCT: &str = "Diablo II Lord of Destruction";
 /// The client draws the channel it first joined by itself, so the defaults are not listed again.
 pub(crate) const PUBLIC_CHANNELS: [&str; 2] = ["Trade", "Hardcore"];
 /// The client's channel name buffer.
@@ -366,20 +369,23 @@ impl State {
         }
     }
 
-    /// Says where a player is. The name of a game with a password is not told.
+    /// Says where a player is, in Battle.net's words: `Hero (*account) is using ...`. The name of
+    /// a game with a password is not told.
     fn whois(&self, to: SessionId, subject: SessionId) {
         let Some(session) = self.sessions.get(&subject) else {
             return self.info(to, ChatEventId::Error, NOT_LOGGED_ON);
         };
         let start = if to == subject {
             format!("You are {}, using", session.chat_name)
+        } else if let Some((hero, account)) = session.chat_name.split_once('*') {
+            format!("{hero} (*{account}) is using")
         } else {
             format!("{} is using", session.chat_name)
         };
         let product = if session.product == PRODUCT_D2XP {
-            DEFAULT_EXPANSION_CHANNEL
+            EXPANSION_PRODUCT
         } else {
-            DEFAULT_CHANNEL
+            CLASSIC_PRODUCT
         };
         let place = match (&session.game, &session.channel) {
             (Some(game), _) if game.open => format!(" in the game {}", game.name),

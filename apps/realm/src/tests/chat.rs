@@ -239,7 +239,7 @@ async fn who_and_whois_say_where_people_are() {
     assert_eq!(bob.told().await, "Ann");
     assert_eq!(
         bob.answer("/whereis ann").await,
-        "Ann is using Lord of Destruction in the channel Den."
+        "Ann is using Diablo II Lord of Destruction in the channel Den."
     );
     assert_eq!(
         bob.answer("/who nowhere").await,
