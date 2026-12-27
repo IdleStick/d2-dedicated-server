@@ -12,8 +12,6 @@ use tokio::io::AsyncWriteExt;
 
 use super::Problem;
 
-/// The largest installer this downloads. The public one is far below it.
-pub(super) const MAX_INSTALLER_BYTES: u64 = 200 * 1024 * 1024;
 /// An Ed25519 signature is 64 bytes.
 const MAX_SIGNATURE_BYTES: usize = 64;
 /// The download, the helper's copy and the installed files are on the disk at the same time.

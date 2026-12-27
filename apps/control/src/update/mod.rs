@@ -18,7 +18,7 @@ use realm_update::{
 };
 use serde::Serialize;
 
-use self::fetch::{MAX_INSTALLER_BYTES, Remote, cannot_write};
+use self::fetch::{Remote, cannot_write};
 pub(crate) use self::install::InstallFailure;
 pub(crate) use self::outcome::OutcomeView;
 
@@ -270,11 +270,8 @@ impl Updater {
             return Ok(None);
         }
         let package = release.windows.filter(|_| self.installable);
-        if self.installable
-            && package
-                .as_ref()
-                .is_none_or(|package| package.size > MAX_INSTALLER_BYTES)
-        {
+        // The manifest's own check already caps a package's size.
+        if self.installable && package.is_none() {
             tracing::warn!("the release has no usable installer");
             return Err(Problem::WrongFile);
         }
