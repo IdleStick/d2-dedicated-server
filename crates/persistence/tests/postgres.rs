@@ -18,6 +18,9 @@ use time::OffsetDateTime;
 const LONG: Duration = Duration::from_secs(600);
 const SHORT: Duration = Duration::from_millis(50);
 const PAST_SHORT: Duration = Duration::from_millis(100);
+/// A lease that a busy CI runner cannot let run out between taking it and asserting that it is held.
+const HELD_FOR_AN_ASSERTION: Duration = Duration::from_secs(1);
+const PAST_HELD_FOR_AN_ASSERTION: Duration = Duration::from_millis(1200);
 
 /// Arbitrary test rules; they say nothing about the real trigger.
 struct Never;
@@ -294,14 +297,14 @@ async fn deletion_respects_leases_frees_the_name_and_keeps_saves(pool: PgPool) {
     ));
     let worker = new_worker(&store).await;
     let lease = store
-        .acquire_lease(first.id, worker, None, SHORT)
+        .acquire_lease(first.id, worker, None, HELD_FOR_AN_ASSERTION)
         .await
         .unwrap();
     assert!(matches!(
         store.delete_character(owner.id, first.id).await,
         Err(PersistenceError::LeaseHeld)
     ));
-    tokio::time::sleep(PAST_SHORT).await;
+    tokio::time::sleep(PAST_HELD_FOR_AN_ASSERTION).await;
     store.delete_character(owner.id, first.id).await.unwrap();
 
     assert!(store.find_character(first.id).await.unwrap().is_none());
