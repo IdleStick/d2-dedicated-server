@@ -5,12 +5,14 @@ import type {
   CharacterDetails,
   Game,
   Ladder,
+  Metrics,
   LadderEntry,
   Overview,
   PlayerEvent,
   RemovedCharacter,
   Server,
   SettingsState,
+  Update,
 } from '../src/api'
 
 const NOW = '2026-12-26T18:00:00Z'
@@ -21,6 +23,7 @@ export const overview: Overview = {
   version: '0.1.0',
   started_at: EARLIER,
   players_online: 2,
+  players_in_game: 2,
   games: 1,
   servers_working: 1,
   servers_total: 2,
@@ -30,6 +33,22 @@ export const overview: Overview = {
   game_port: 4000,
   problems: ['no_version_check_file', 'no_public_address', 'memory_limit_reached'],
   shutdowns: [],
+}
+
+/** A realm with nothing to fix. */
+export const readyOverview: Overview = { ...overview, problems: [] }
+
+export const update: Update = {
+  supported: true,
+  installable: true,
+  current: '0.1.0',
+  phase: 'available',
+  available: { version: '0.4.0', notes: 'Notifications for what needs attention.', size: 12_000_000, files: ['Sanctuary-0.4.0-setup.exe'] },
+  received: 0,
+  problem: null,
+  failure: null,
+  installing: false,
+  outcome: null,
 }
 
 export const servers: Server[] = [
@@ -208,4 +227,31 @@ export const backups = {
   keep: 7,
   items: [{ name: '2026-12-26_04-00-00', created_at: '2026-12-26T12:00:00Z', version: '0.1.0', size: 84_000, newer: false }],
   last_restore: null,
+}
+
+const SAMPLE_SECONDS = 10
+const DAY_SECONDS = 24 * 3600
+const RANGE_SECONDS = { '1h': 3600, '6h': 6 * 3600, '24h': DAY_SECONDS }
+
+/** Made-up use over time, ending now: a slow wave plus some wobble, games unknown for the first minutes. */
+export function metrics(range: keyof typeof RANGE_SECONDS, now = Date.now()): Metrics {
+  const count = RANGE_SECONDS[range] / SAMPLE_SECONDS
+  // Longer ranges are thinned to a few hundred points, as the real answer is.
+  const stride = Math.max(1, Math.ceil(count / 360))
+  const samples: Metrics['samples'] = []
+  for (let i = count; i >= 0; i -= stride) {
+    const t = (count - i) / count
+    const wave = Math.sin(t * 9) * 0.5 + 0.5
+    const wobble = Math.sin(i * 1.7) * 0.5 + Math.sin(i * 0.37) * 0.5
+    const sanctuary = Math.max(1, 6 + wave * 14 + wobble * 4)
+    samples.push({
+      at: new Date(now - i * SAMPLE_SECONDS * 1000).toISOString(),
+      cpu_percent: Math.min(100, sanctuary + 12 + wave * 10 + wobble * 3),
+      sanctuary_cpu_percent: sanctuary,
+      sanctuary_memory_mb: Math.round(900 + t * 500 + wobble * 30),
+      games_memory_mb: t < 0.08 ? null : Math.round(600 + t * 1400 + wobble * 40),
+      pc_memory_mb: Math.round(7000 + wave * 1500 + wobble * 120),
+    })
+  }
+  return { interval_seconds: SAMPLE_SECONDS, pc_memory_total_mb: 16384, memory_limit_mb: 2048, samples }
 }

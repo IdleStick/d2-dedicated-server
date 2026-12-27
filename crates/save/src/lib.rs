@@ -9,7 +9,7 @@ mod stats;
 
 pub use header::{
     APPEARANCE_LEN, HEADER_LEN, MAX_SAVE_LEN, NameError, NewCharacterError, SaveError, Status,
-    Summary, inspect, new_character, to_expansion, to_non_ladder, validate_name,
+    Summary, inspect, new_character, sealed, to_expansion, to_non_ladder, validate_name,
 };
 pub use stats::{StatsError, experience};
 

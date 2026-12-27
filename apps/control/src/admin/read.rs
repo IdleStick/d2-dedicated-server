@@ -23,7 +23,7 @@ use crate::shutdown::{Scope, When};
 const DEFAULT_LIMIT: u32 = 50;
 const MAX_LIMIT: u32 = 100;
 
-fn rfc3339(moment: OffsetDateTime) -> Result<String, Failure> {
+pub(super) fn rfc3339(moment: OffsetDateTime) -> Result<String, Failure> {
     moment.format(&Rfc3339).map_err(Failure::unavailable)
 }
 
@@ -325,6 +325,8 @@ pub(super) struct Overview {
     version: &'static str,
     started_at: String,
     players_online: usize,
+    /// Characters in games right now; players online may be fewer or more (in a channel, or still joining).
+    players_in_game: usize,
     games: usize,
     servers_working: usize,
     servers_total: usize,
@@ -394,10 +396,12 @@ fn planned(admin: &Admin) -> Result<Vec<Planned>, Failure> {
 pub(super) async fn overview(State(admin): State<Arc<Admin>>) -> Result<Json<Overview>, Failure> {
     let servers = live_servers(&admin);
     let online: HashSet<AccountId> = admin.control.presence().online(Instant::now());
-    let (games, memory) = {
+    let (games, players_in_game, memory) = {
         let directory = admin.control.directory();
         let now = Instant::now();
-        (directory.games(now).len(), directory.memory(now))
+        let games = directory.games(now);
+        let seated = games.iter().map(|game| game.characters.len()).sum();
+        (games.len(), seated, directory.memory(now))
     };
     let running = || servers.values().filter(|server| !server.stopped);
     let all_stopped = running().next().is_none() && !servers.is_empty();
@@ -434,6 +438,7 @@ pub(super) async fn overview(State(admin): State<Arc<Admin>>) -> Result<Json<Ove
         version: env!("CARGO_PKG_VERSION"),
         started_at: rfc3339(admin.started_at)?,
         players_online: online.len(),
+        players_in_game,
         games,
         servers_working: running().filter(|server| server.accepting_games).count(),
         servers_total: running().count(),

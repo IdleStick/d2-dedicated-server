@@ -7,6 +7,7 @@ import { LadderPage } from './pages/ladder'
 import { ClonePage, GamesPage, OverviewPage } from './pages/overview'
 import { AccountPage, AccountsPage, BansPage, CharacterPage, CharactersPage } from './pages/people'
 import { GuidePage, SettingsPage } from './pages/settings'
+import { Bell } from './notices'
 import { Planned } from './power'
 import { StoppedContext, UpdatingContext } from './ui'
 import { Updating } from './update'
@@ -123,7 +124,10 @@ function Shell() {
         Skip to content
       </button>
       <header>
-        <strong className="brand">Sanctuary</strong>
+        <div className="top">
+          <strong className="brand">Sanctuary</strong>
+          <Bell />
+        </div>
         <nav aria-label="Main">
           {ROUTES.map((r) => (
             <a key={r.path} href={`#/${r.path}`} aria-current={r.path === path ? 'page' : undefined}>
@@ -134,6 +138,8 @@ function Shell() {
       </header>
       <main ref={main} tabIndex={-1}>
         <Planned />
+        {/* The tabs show the page, so the title is only for screen readers. */}
+        {!id && route && <h1 className="sr-only">{route.title}</h1>}
         {/* The app window has no back button of its own. */}
         {id && route?.detail && <a href={`#/${route.path}`}>← All {route.title.toLowerCase()}</a>}
         {(id ? route?.detail?.(id) : route?.page()) ?? (

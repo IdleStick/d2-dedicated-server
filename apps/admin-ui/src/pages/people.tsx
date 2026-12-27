@@ -99,7 +99,6 @@ export function BansPage() {
   const [made, setMade] = useState(0)
   return (
     <>
-      <h1>Bans</h1>
       <div className="row">
         <label>
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Only active bans
@@ -137,7 +136,6 @@ export function AccountsPage() {
   const [search, setSearch] = useState('')
   return (
     <>
-      <h1>Accounts</h1>
       <Search label="Search accounts by name" search={setSearch} />
       <Paged filter={search} load={(after) => api.accounts(search, after)}>
         {(accounts) => (
@@ -185,7 +183,6 @@ export function CharactersPage() {
   const [search, setSearch] = useState('')
   return (
     <>
-      <h1>Characters</h1>
       <Search label="Search characters by name" search={setSearch} />
       <Paged filter={search} load={(after) => api.characters(search, after)}>
         {(characters) => (

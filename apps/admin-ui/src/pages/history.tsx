@@ -39,7 +39,6 @@ export function PlayerHistoryPage() {
   const [search, setSearch] = useState('')
   return (
     <>
-      <h1>Player history</h1>
       <Search label="Name, game or address" search={setSearch} />
       <Paged filter={search} load={(after) => api.playerHistory(search, after)}>
         {(entries) => <HistoryTable entries={entries} empty={search ? 'Nothing matches.' : 'Nobody has played yet.'} />}

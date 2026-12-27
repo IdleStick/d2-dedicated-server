@@ -1,6 +1,6 @@
 # Implementation Status
 
-The program is named **Sanctuary** (owner's decision, 2026-12-26). State of 2026-12-26.
+The program is named **Sanctuary** (owner's decision, 2026-12-26). State of 2026-12-27.
 
 **It is playable in tests, and not released.** Two unmodified 1.14d clients logged in, made characters, and played together on it ([record](research/phase1-realm-play.md)). The one Windows installer (it carries the Diablo II 1.14d files, so nothing else is needed) ran for the first time on 2026-12-26, on the owner's PC.
 
@@ -31,6 +31,8 @@ The program is named **Sanctuary** (owner's decision, 2026-12-26). State of 2026
 
 The GitHub workflows (`CI`) ran green on Windows and Linux for 0.3.1 on 2026-12-27: format, clippy, all tests, the live PostgreSQL tests and the admin pages. The jobs that build the packages do not run there, because the installers carry Diablo II's files, which only the owner has. The Linux packages (`.deb`, `.tar.gz`) with the game files are not built or tested yet; the Linux column above is about 0.2.0.
 
+Not released yet, for 0.3.4: Ladder 0, the CPU and memory graphs and notices of the admin pages, the warning about an imported character's items, the `/whois` text of an Expansion player, and changes to the engine (less memory, the cube at an open stash, the Jade Figurine, and the early end of an act's cutscene; listed in [REUSE_LEDGER.md](REUSE_LEDGER.md)). They passed the tests on Windows. No real client has tried them, and the engine's memory use on Linux was not measured.
+
 ## Not verified
 
 - Longer play: only short visits to Normal, Nightmare and Hell were made, with few of the seven classes and at most two real clients at once.
@@ -49,6 +51,7 @@ The GitHub workflows (`CI`) ran green on Windows and Linux for 0.3.1 on 2026-12-
 - The engine's save store and control port listen on this computer only, but without a password. Another program on the same computer could talk to them.
 - If PostgreSQL has crashed, a program on the same computer that takes its port first could be sent the database password; the port is open to this computer only.
 - On Windows, a program that holds 6112 or 4000 on one specific address may go unnoticed by the overview page.
+- The import warns about carried items only (`warnings` of `POST /api/import/characters`, from the engine's `check-save --items`, a small addition of Sanctuary's patch to the engine). It runs the engine's load of the player's item list without a game: it does not cover the corpse, the mercenary's items, the golem, quests, waypoints or skills, nor anything the game does after the join. It needs the game folder and the engine on the control computer; without them it says `items_unchecked`. The engine's rule is not copied into the realm, so a newer engine changes the answer with it.
 
 ## Decisions
 

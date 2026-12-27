@@ -159,8 +159,6 @@ export const PLAYER_EVENTS: Record<PlayerEvent['kind'], string> = {
 export const fileSize = (bytes: number) =>
   bytes < 1_000_000 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`
 
-export const megabytes = (value: number) => `${value.toLocaleString('en-US')} MB`
-
 const CLASSES = ['Amazon', 'Sorceress', 'Necromancer', 'Paladin', 'Barbarian', 'Druid', 'Assassin']
 export const className = (value: number) => CLASSES[value] ?? 'Unknown class'
 
@@ -172,3 +170,16 @@ export const words = (code: string) => {
 export const modeText = (modes: Modes) => [modes.edition, modes.progression, modes.character_mode].map(words).join(', ')
 
 export const time = (value: string | null, none = 'Never') => (value === null ? none : new Date(value).toLocaleString())
+
+const MINUTE_MS = 60_000
+const MINUTES_PER_HOUR = 60
+const HOURS_PER_DAY = 24
+
+/** How long something has run, in the two largest units that matter. */
+export function uptime(since: string, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - new Date(since).getTime()) / MINUTE_MS))
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR)
+  if (hours === 0) return minutes === 0 ? 'Less than a minute' : `${minutes} min`
+  if (hours < HOURS_PER_DAY) return `${hours} h ${minutes % MINUTES_PER_HOUR} min`
+  return `${Math.floor(hours / HOURS_PER_DAY)} d ${hours % HOURS_PER_DAY} h`
+}

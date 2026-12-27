@@ -9,7 +9,6 @@ export function BackupsPage() {
   const state = useLoad(api.backups, 'backups')
   return (
     <>
-      <h1>Backups</h1>
       <Loaded state={state}>{(data) => <Content data={data} reload={state.reload} />}</Loaded>
     </>
   )

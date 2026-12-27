@@ -3,8 +3,10 @@
 mod backups;
 mod change;
 mod import;
+mod item_check;
 mod join_file;
 mod ladder;
+mod metrics;
 mod pages;
 mod problems;
 mod read;
@@ -19,6 +21,7 @@ use std::io;
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU32;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, FromRequest, Request};
@@ -65,6 +68,9 @@ pub(crate) struct Admin {
     settings_file: tokio::sync::Mutex<()>,
     pub(crate) seasons: Arc<Seasons>,
     updater: Arc<Updater>,
+    /// The load of the last day, from the sampler of [`serve`].
+    metrics: metrics::Metrics,
+    pc_memory_total_mb: AtomicU32,
 }
 
 impl Admin {
@@ -88,6 +94,8 @@ impl Admin {
             started_at: context.started_at().unwrap_or_else(OffsetDateTime::now_utc),
             context,
             settings_file: tokio::sync::Mutex::default(),
+            metrics: metrics::Metrics::new(),
+            pc_memory_total_mb: AtomicU32::new(0),
         }))
     }
 }
@@ -97,6 +105,7 @@ pub(crate) async fn serve(
     admin: Arc<Admin>,
     shutdown: CancellationToken,
 ) -> io::Result<()> {
+    tokio::spawn(metrics::run(admin.clone(), shutdown.clone()));
     axum::serve(listener, router(admin))
         .with_graceful_shutdown(shutdown.cancelled_owned())
         .await
@@ -105,6 +114,7 @@ pub(crate) async fn serve(
 fn router(admin: Arc<Admin>) -> Router {
     Router::new()
         .route("/api/overview", get(read::overview))
+        .route("/api/metrics", get(metrics::read))
         .route("/api/servers", get(read::servers))
         .route("/api/games", get(read::games))
         .route("/api/accounts", get(read::accounts))

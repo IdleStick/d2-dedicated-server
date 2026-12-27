@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "fake-api": "node dev/fake-api.ts",
+    "dev:sample": "node dev/start.ts sample",
+    "dev:live": "node dev/start.ts live",
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",

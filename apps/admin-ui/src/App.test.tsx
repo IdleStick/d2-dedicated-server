@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, expect, test, vi } from 'vitest'
-import { account, history, ladder, overview, servers, settings } from '../dev/data'
+import { account, history, ladder, metrics, overview, readyOverview, servers, settings } from '../dev/data'
 import { App } from './App'
+import { uptime } from './words'
 
 beforeAll(() => {
   // jsdom has no modal dialogs.
@@ -41,7 +42,7 @@ test('a realm without its game folder opens at the setup guide', async () => {
     'GET /api/settings': [{ ...settings, settings: realm }],
   })
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Set up your realm' })).toBeDefined()
+  expect(await screen.findByRole('heading', { name: 'Setup guide' })).toBeDefined()
 })
 
 test('folders that came with Sanctuary are not asked for, and saving keeps them', async () => {
@@ -228,4 +229,71 @@ test('a waiting update says that nothing is installed yet, and can be hurried', 
   expect(screen.getByText(/Update to 0\.4\.0 waiting: 2 games still running\./)).toBeDefined()
   click('Update now')
   expect(sent.find((r) => r.route === 'POST /api/shutdown')?.body).toEqual({ action: 'update', when: 'now' })
+})
+
+test('the overview shows four cards and a short card for what needs attention', async () => {
+  serve({
+    'GET /api/overview': [{ ...overview, problems: ['no_public_address'], players_online: 5, players_in_game: 3, servers_working: 2, servers_total: 3, games: 4 }],
+    'GET /api/servers': [servers],
+    'GET /api/settings': [settings],
+  })
+  render(<App />)
+  const attention = (await screen.findByRole('heading', { name: 'Needs attention' })).parentElement as HTMLElement
+  expect(attention.textContent).toContain('No public address is set. Setup guide')
+  expect(within(attention).getByRole('link', { name: 'Setup guide' }).getAttribute('href')).toBe('#/guide')
+  const cards = Array.from(document.querySelectorAll('.stats > div'), (card) => card.textContent)
+  expect(cards).toEqual([
+    'Players online / in game5 / 3',
+    'ServersOnline2Offline1',
+    'Games4',
+    expect.stringMatching(/^Running since/),
+  ])
+})
+
+test('the overview has no version line and shows CPU and memory graphs for the chosen range', async () => {
+  const asked: string[] = []
+  vi.stubGlobal('fetch', vi.fn((url: string) => {
+    asked.push(url)
+    const path = url.split('?')[0]
+    const range = new URL(url, 'http://x').searchParams.get('range') as '1h' | '6h' | '24h'
+    const body = path === '/api/metrics' ? metrics(range) : path === '/api/overview' ? overview : path === '/api/servers' ? servers : settings
+    return Promise.resolve(new Response(JSON.stringify(body)))
+  }))
+  render(<App />)
+  expect(await screen.findByRole('region', { name: 'CPU' })).toBeDefined()
+  expect(screen.getByRole('region', { name: 'Memory' })).toBeDefined()
+  expect(document.body.textContent).not.toMatch(/Games use|Version 0/)
+  expect(screen.getByRole('button', { name: '1 h' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: '6 h' }))
+  await waitFor(() => expect(asked).toContain('/api/metrics?range=6h'))
+  expect(screen.getByRole('button', { name: '6 h' }).getAttribute('aria-pressed')).toBe('true')
+  expect(await screen.findByRole('region', { name: 'CPU' })).toBeDefined()
+})
+
+test('a failing metrics answer shows an error next to the graphs only', async () => {
+  serve({
+    'GET /api/overview': [overview],
+    'GET /api/servers': [servers],
+    'GET /api/settings': [settings],
+    'GET /api/metrics': [{ error: 'unavailable' }, 503],
+  })
+  render(<App />)
+  expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
+  expect(await screen.findByText('Players online / in game')).toBeDefined()
+})
+
+test('a realm without problems has no attention card', async () => {
+  serve({ 'GET /api/overview': [readyOverview], 'GET /api/servers': [[]], 'GET /api/settings': [settings] })
+  render(<App />)
+  expect(await screen.findByText('Your realm is ready.')).toBeDefined()
+  expect(screen.queryByRole('heading', { name: 'Needs attention' })).toBeNull()
+})
+
+test('how long Sanctuary has run is told in the units that matter', () => {
+  const start = '2026-12-20T00:00:00Z'
+  const after = (minutes: number) => Date.parse(start) + minutes * 60_000
+  expect(uptime(start, after(0))).toBe('Less than a minute')
+  expect(uptime(start, after(42))).toBe('42 min')
+  expect(uptime(start, after(192))).toBe('3 h 12 min')
+  expect(uptime(start, after(26 * 60))).toBe('1 d 2 h')
 })

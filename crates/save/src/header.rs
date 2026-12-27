@@ -325,9 +325,16 @@ fn with_status(save: &[u8], change: impl FnOnce(u16) -> u16) -> Result<Vec<u8>, 
     let status = change(inspect(save)?.status.0);
     let mut changed = save.to_vec();
     changed[STATUS_AT..STATUS_AT + 2].copy_from_slice(&status.to_le_bytes());
-    let sum = checksum(&changed);
-    changed[CHECKSUM_AT..CHECKSUM_AT + 4].copy_from_slice(&sum.to_le_bytes());
-    Ok(changed)
+    Ok(sealed(changed))
+}
+
+/// The save with the checksum that goes with its bytes, for a save that was changed.
+pub fn sealed(mut save: Vec<u8>) -> Vec<u8> {
+    let sum = checksum(&save);
+    if let Some(field) = save.get_mut(CHECKSUM_AT..CHECKSUM_AT + 4) {
+        field.copy_from_slice(&sum.to_le_bytes());
+    }
+    save
 }
 
 /// The client's rotate-and-add checksum, taken with its own field as zero.

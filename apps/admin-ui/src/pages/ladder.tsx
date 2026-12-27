@@ -18,7 +18,6 @@ export function LadderPage() {
   const state = useLoad(api.ladder, 'ladder', true)
   return (
     <>
-      <h1>Ladder</h1>
       <Loaded state={state}>
         {(ladder) => (
           <>

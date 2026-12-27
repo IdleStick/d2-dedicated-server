@@ -30,6 +30,7 @@ struct Pages {
     url: String,
     folder: TempDir,
     context: AppContext,
+    admin: Arc<Admin>,
     requests: UnboundedReceiver<Request>,
 }
 
@@ -61,7 +62,8 @@ async fn pages(control: Arc<Control>) -> Pages {
     let updater = Updater::new(&context, folder.path().join("sanctuary-server")).unwrap();
     let admin = Admin::new(control, context.clone(), Arc::new(updater)).unwrap();
     Pages {
-        url: serve(router(admin)).await,
+        url: serve(router(admin.clone())).await,
+        admin,
         folder,
         context,
         requests,
@@ -154,6 +156,42 @@ async fn other_sites_cannot_reach_the_api_through_a_browser() {
 }
 
 #[tokio::test]
+async fn the_load_of_the_computer_is_read_by_range() {
+    let pages = pages(offline()).await;
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
+    // One a day old, which no range shows, and two in the last hour.
+    for (age, cpu) in [(90_000, 90.0), (20, 10.0), (10, 20.0)] {
+        pages.admin.metrics.push(super::metrics::Sample {
+            at: now - age,
+            cpu_percent: cpu,
+            sanctuary_cpu_percent: 1.0,
+            sanctuary_memory_mb: 300,
+            games_memory_mb: None,
+            pc_memory_mb: 8000,
+        });
+    }
+    let (status, body) = pages.get("/api/metrics").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["interval_seconds"], 10);
+    assert_eq!(
+        body["memory_limit_mb"],
+        WorkerConfig::default().memory_limit_mb
+    );
+    let samples = body["samples"].as_array().unwrap();
+    assert_eq!(samples.len(), 2);
+    assert_eq!(samples[0]["cpu_percent"], 10.0);
+    assert_eq!(samples[1]["games_memory_mb"], Value::Null);
+    assert!(samples[0]["at"].as_str().unwrap() < samples[1]["at"].as_str().unwrap());
+    let (_, day) = pages.get("/api/metrics?range=24h").await;
+    assert_eq!(day["samples"].as_array().unwrap().len(), 2);
+    let refused = (
+        StatusCode::BAD_REQUEST,
+        json!({ "error": "invalid_request", "field": "range" }),
+    );
+    assert_eq!(pages.get("/api/metrics?range=2h").await, refused);
+}
+
+#[tokio::test]
 async fn pages_are_served_from_their_folder_only() {
     let pages = pages(offline()).await;
     let get = async |path: &str| {
@@ -212,6 +250,7 @@ async fn a_taken_public_port_is_a_problem_until_it_is_freed(pool: PgPool) {
     assert!(listed(&overview, "realm_port_taken"));
     assert!(!listed(&overview, "game_port_taken"));
     assert_eq!(overview["realm_port"], 6112);
+    assert_eq!(overview["players_in_game"], 0);
 
     drop(holder);
     waiting.await.unwrap().unwrap();
@@ -606,7 +645,7 @@ const IMPORT_CHARACTER: &str = "/api/import/characters";
 /// Twenty bytes, 0 to 19, as 40 hex digits: any hash is stored as given.
 const SECRET_HASH: &str = "000102030405060708090a0b0c0d0e0f10111213";
 
-fn sorceress() -> Vec<u8> {
+pub(super) fn sorceress() -> Vec<u8> {
     let digits: Vec<u8> = SORCERESS
         .chars()
         .filter_map(|c| c.to_digit(16))
@@ -728,6 +767,8 @@ async fn a_character_is_imported_whole_and_shown_without_its_save(pool: PgPool) 
         (&answer["name"], &answer["level"]),
         (&json!(SORCERESS_NAME), &json!(88))
     );
+    // What the engine says about the items depends on this computer: only the shape is fixed.
+    assert!(answer["warnings"].is_array(), "{answer}");
 
     let (_, details) = pages
         .get(&format!(

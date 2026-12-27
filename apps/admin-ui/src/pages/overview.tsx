@@ -1,9 +1,12 @@
-import { api, type Server } from '../api'
+import { useState } from 'react'
+import { api, METRIC_RANGES, type MetricRange, type Metrics, type Server } from '../api'
+import { axisMax, Chart } from '../chart'
 import { ConnectPlayers } from '../connect'
 import { CloseAction, Start } from '../power'
 import { Action, Field, Loaded, Table, text, useLoad } from '../ui'
 import { UpdateNews } from '../update'
-import { className, megabytes, modeText, problemText, time, words } from '../words'
+import { problemNotices } from '../notices'
+import { className, modeText, time, uptime, words } from '../words'
 
 export function OverviewPage() {
   const overview = useLoad(api.overview, 'overview', true)
@@ -11,7 +14,6 @@ export function OverviewPage() {
   const settings = useLoad(api.settings)
   return (
     <>
-      <h1>Overview</h1>
       <UpdateNews />
       <Loaded state={overview}>
         {(o) => (
@@ -19,38 +21,46 @@ export function OverviewPage() {
             {o.problems.length === 0 ? (
               <p className="notice good">Your realm is ready.</p>
             ) : (
-              <div className="notice warn">
+              <div className="notice attention">
                 <h2>Needs attention</h2>
                 <ul>
-                  {o.problems.map((problem) => {
-                    const { title, fix } = problemText(problem, o)
-                    return (
-                      <li key={problem}>
-                        <strong>{title}</strong> {fix}
-                      </li>
-                    )
-                  })}
+                  {problemNotices(o).map(({ id, text, link }) => (
+                    <li key={id}>
+                      {text} <a href={link.href}>{link.label}</a>
+                    </li>
+                  ))}
                 </ul>
-                <p>
-                  <a href="#/guide">Open the setup guide</a>
-                </p>
               </div>
             )}
             <dl className="stats">
-              <Stat label="Players online" value={o.players_online} />
+              <div>
+                <dt>Players online / in game</dt>
+                <dd>
+                  {o.players_online} / {o.players_in_game}
+                </dd>
+              </div>
+              <div>
+                <dt>Servers</dt>
+                <dd className="line">
+                  <span>Online</span>
+                  <span>{o.servers_working}</span>
+                </dd>
+                <dd className="line">
+                  <span>Offline</span>
+                  <span>{o.servers_total - o.servers_working}</span>
+                </dd>
+              </div>
               <Stat label="Games" value={o.games} />
-              <Stat label="Game servers working" value={`${o.servers_working} of ${o.servers_total}`} />
-              <Stat
-                label="Memory used by games"
-                value={`${o.game_memory_mb === null ? 'Not known' : megabytes(o.game_memory_mb)} of ${megabytes(o.memory_limit_mb)}`}
-              />
+              <div>
+                <dt>Running since</dt>
+                <dd>{uptime(o.started_at)}</dd>
+                <dd className="detail">{time(o.started_at)}</dd>
+              </div>
             </dl>
-            <p className="hint">
-              Version {o.version}, running since {time(o.started_at)}.
-            </p>
           </>
         )}
       </Loaded>
+      <Usage />
       <h2>Let people join</h2>
       <Loaded state={settings}>{(s) => <ConnectPlayers settings={s.settings} />}</Loaded>
       <h2>Game servers</h2>
@@ -88,6 +98,67 @@ export function OverviewPage() {
   )
 }
 
+const MB_PER_GB = 1024
+const PERCENT_MAX = 100
+
+const percent = (value: number) => `${Math.round(value * 10) / 10} %`
+const memoryText = (top: number) => (value: number) =>
+  top >= 2 * MB_PER_GB ? `${Math.round((value / MB_PER_GB) * 10) / 10} GB` : `${Math.round(value)} MB`
+
+/** CPU and memory use over time. */
+function Usage() {
+  const [range, setRange] = useState<MetricRange>('1h')
+  const metrics = useLoad(() => api.metrics(range), `metrics-${range}`, true)
+  return (
+    <>
+      <div className="row usage-head">
+        <h2>Use over time</h2>
+        <div role="group" aria-label="Time range" className="row">
+          {METRIC_RANGES.map((r) => (
+            <button key={r} type="button" aria-pressed={r === range} className={r === range ? 'primary' : ''} onClick={() => setRange(r)}>
+              {r.replace('h', ' h')}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Loaded state={metrics}>{(m) => <UsageCharts metrics={m} />}</Loaded>
+    </>
+  )
+}
+
+export function UsageCharts({ metrics }: { metrics: Metrics }) {
+  const { samples, memory_limit_mb: limit, pc_memory_total_mb: total } = metrics
+  const times = samples.map((s) => Date.parse(s.at))
+  const memory = [
+    { label: 'Sanctuary', color: '--series-1', values: samples.map((s) => s.sanctuary_memory_mb) },
+    { label: 'Games', color: '--series-2', values: samples.map((s) => s.games_memory_mb) },
+    { label: 'Whole PC', color: '--series-3', dashed: true, values: samples.map((s) => s.pc_memory_mb) },
+  ]
+  const memoryLimit = { label: `Games limit ${memoryText(total)(limit)}`, value: limit }
+  return (
+    <div className="charts">
+      <Chart
+        title="CPU"
+        times={times}
+        max={PERCENT_MAX}
+        format={percent}
+        lines={[
+          { label: 'Sanctuary', color: '--series-1', values: samples.map((s) => s.sanctuary_cpu_percent) },
+          { label: 'Whole PC', color: '--series-3', dashed: true, values: samples.map((s) => s.cpu_percent) },
+        ]}
+      />
+      <Chart
+        title="Memory"
+        times={times}
+        max={total}
+        format={memoryText(axisMax(total, memory, memoryLimit))}
+        lines={memory}
+        limit={memoryLimit}
+      />
+    </div>
+  )
+}
+
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div>
@@ -121,7 +192,6 @@ export function GamesPage() {
   const games = useLoad(api.games, 'games', true)
   return (
     <>
-      <h1>Games</h1>
       <Loaded state={games}>
         {(list) => (
           <Table
@@ -170,7 +240,6 @@ export function ClonePage() {
   const servers = useLoad(api.servers, 'servers', true)
   return (
     <>
-      <h1>Diablo Clone</h1>
       <p>
         Each game server counts its own Stone of Jordan sales. <a href="#/settings">Change the number needed.</a>
       </p>

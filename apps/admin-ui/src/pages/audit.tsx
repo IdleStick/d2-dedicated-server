@@ -5,7 +5,6 @@ import { time, words } from '../words'
 export function AuditPage() {
   return (
     <>
-      <h1>Audit log</h1>
       <Paged filter="" load={api.audit}>
         {(entries) => (
           <Table

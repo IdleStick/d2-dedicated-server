@@ -77,6 +77,7 @@ const overview = shape({
   version: str,
   started_at: str,
   players_online: num,
+  players_in_game: num,
   games: num,
   servers_working: num,
   servers_total: num,
@@ -86,6 +87,22 @@ const overview = shape({
   game_port: num,
   problems: list(problem),
   shutdowns: list(planned),
+})
+export const METRIC_RANGES = ['1h', '6h', '24h'] as const
+const metrics = shape({
+  interval_seconds: num,
+  pc_memory_total_mb: num,
+  memory_limit_mb: num,
+  samples: list(
+    shape({
+      at: str,
+      cpu_percent: num,
+      sanctuary_cpu_percent: num,
+      sanctuary_memory_mb: num,
+      games_memory_mb: nullable(num),
+      pc_memory_mb: num,
+    }),
+  ),
 })
 const server = shape({
   gsid: num,
@@ -256,6 +273,8 @@ const update = shape({
 export type Modes = Infer<typeof modes>
 export type Problem = Infer<typeof problem>
 export type Overview = Infer<typeof overview>
+export type Metrics = Infer<typeof metrics>
+export type MetricRange = (typeof METRIC_RANGES)[number]
 export type When = Infer<typeof timing>
 export type Shutdown = Infer<typeof planned>
 export type Server = Infer<typeof server>
@@ -341,6 +360,7 @@ const id = encodeURIComponent
 
 export const api = {
   overview: () => get(overview, '/api/overview'),
+  metrics: (range: MetricRange) => get(metrics, `/api/metrics?range=${range}`),
   servers: () => get(list(server), '/api/servers'),
   games: () => get(list(game), '/api/games'),
   accounts: (search: string, after: string | null) => paged(account, '/api/accounts', { search, after }),

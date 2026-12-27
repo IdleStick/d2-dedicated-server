@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::change::sealed_credential;
+use super::item_check;
 use super::{Admin, Failure, Input, audit_entry};
 
 /// Two hex digits per byte.
@@ -88,7 +89,8 @@ fn invalid_field(error: SaveError) -> &'static str {
     }
 }
 
-/// The save is stored as given: only its header and experience are read, for the listings.
+/// The save is stored as given: only its header and experience are read, for the listings. The
+/// engine is asked about the items only to warn: whatever it says, the save is imported.
 pub(super) async fn character(
     State(admin): State<Arc<Admin>>,
     Input(request): Input<ImportCharacter>,
@@ -107,6 +109,12 @@ pub(super) async fn character(
         tracing::warn!(%error, "experience of an imported character unreadable; stored as 0");
         0
     });
+    let warnings = item_check::warnings(
+        admin.context.config.game_path(&admin.executable).as_deref(),
+        &admin.context.config.worker.engine_path(&admin.executable),
+        &bytes,
+    )
+    .await;
     let id = CharacterId::new();
     let character = NewCharacter {
         id,
@@ -134,9 +142,13 @@ pub(super) async fn character(
         .create_character_audited(&character, &first_save, limit, &audit)
         .await
     {
-        Ok(()) => Ok(Json(
-            json!({ "id": id, "name": character.name, "class": header.class, "level": header.level }),
-        )),
+        Ok(()) => Ok(Json(json!({
+            "id": id,
+            "name": character.name,
+            "class": header.class,
+            "level": header.level,
+            "warnings": warnings,
+        }))),
         Err(PersistenceError::Conflict(Conflict::CharacterName)) => {
             Err(Failure::Conflict("name_taken"))
         }

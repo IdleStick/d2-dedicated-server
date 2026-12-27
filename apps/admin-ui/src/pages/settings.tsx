@@ -439,7 +439,6 @@ export function SettingsPage() {
   const { state, saved, setSaved, reload } = useSettings()
   return (
     <>
-      <h1>Settings</h1>
       <Loaded state={state}>
         {(loaded) => {
           const current = saved ?? loaded
@@ -464,7 +463,6 @@ export function GuidePage() {
   const { state, saved, setSaved, reload } = useSettings()
   return (
     <>
-      <h1>Set up your realm</h1>
       <Loaded state={overview}>
         {(o) =>
           o.problems.length === 0 ? (
