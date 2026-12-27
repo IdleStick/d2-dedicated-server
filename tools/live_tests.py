@@ -16,6 +16,8 @@ USER = "sanctuary"
 # sqlx lets all tests of a program share 20 connections and each test hold 5. More tests at once
 # starve each other until one gives up with a timeout.
 TESTS_AT_ONCE = 4
+# Needs Diablo II's files, which are not in the repository, and the built engine.
+GAME_FILES_TEST = "the_engine_tells_whether_the_items_of_a_save_load"
 
 
 def free_port():
@@ -27,6 +29,10 @@ def free_port():
 def main():
     bin_dir = fetch()
     selection = sys.argv[1:] or ["--workspace", "--all-features"]
+    skipped = []
+    if "D2_SERVER_TEST_DATA" not in os.environ:
+        print(f"Skipped, D2_SERVER_TEST_DATA is not set: {GAME_FILES_TEST}", flush=True)
+        skipped = ["--skip", GAME_FILES_TEST]
     with temporary_folder(prefix="sanctuary-pg-") as folder:
         data = folder / "data"
         password = secrets.token_hex(16)
@@ -57,7 +63,7 @@ def main():
                 POSTGRES_BIN_DIR=str(bin_dir),
             )
             return subprocess.run(
-                ["cargo", "test", *selection, "--", "--ignored", f"--test-threads={TESTS_AT_ONCE}"],
+                ["cargo", "test", *selection, "--", "--ignored", f"--test-threads={TESTS_AT_ONCE}", *skipped],
                 env=environment,
             ).returncode
         finally:
