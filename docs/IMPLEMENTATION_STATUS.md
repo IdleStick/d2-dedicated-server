@@ -29,7 +29,7 @@ The program is named **Sanctuary** (owner's decision, 2026-12-26). State of 2026
 | Package | Installer builds. The programs in it ran from their folder: scripted players logged in and played | `.deb` and `.tar.gz` build |
 | Installation and service | Installs in 24 s; the service, its own account, the database's first start, the firewall rule and the window work. The update from 0.2.0 to 0.3.0 by a silent run of the installer took 14 s and kept settings, game files, firewall rule and backups; that realm had no accounts yet, and a copy of a 0.2.0 realm with accounts and characters moved to 0.3.0 intact. The Update button's helper, uninstall and a restart of the PC not tried yet | Pass on Debian 12 and Ubuntu 22.04; the `systemd` unit on Ubuntu 24.04 |
 
-The GitHub workflows have never run: the repository has no remote. The Linux column is about 0.2.0; 0.3.0 has not been built there.
+The GitHub workflows (`CI`) ran green on Windows and Linux for 0.3.1 on 2026-12-27: format, clippy, all tests, the live PostgreSQL tests and the admin pages. The jobs that build the packages do not run there, because the installers carry Diablo II's files, which only the owner has. The Linux packages (`.deb`, `.tar.gz`) with the game files are not built or tested yet; the Linux column above is about 0.2.0.
 
 ## Not verified
 
