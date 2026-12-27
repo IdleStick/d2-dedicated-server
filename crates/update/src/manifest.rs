@@ -11,8 +11,9 @@ use crate::UpdateError;
 
 pub const MAX_MANIFEST_BYTES: usize = 64 * 1024;
 pub const MAX_NOTES_BYTES: usize = 4000;
-/// Far above the public installer, far below one that carries the game's files.
-pub const MAX_PACKAGE_BYTES: u64 = 512 * 1024 * 1024;
+/// Above the installer, which carries the game's files (about 530 MB), and far below a download that
+/// could fill a disk.
+pub const MAX_PACKAGE_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_LINUX_PACKAGES: usize = 4;
 const MAX_FILE_NAME_BYTES: usize = 128;
 const FILE_NAME_PREFIX: &str = "sanctuary-";
