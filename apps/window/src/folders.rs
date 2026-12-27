@@ -221,6 +221,20 @@ mod tests {
         let unknown = "no-such-account-for-sanctuary";
         let folder = scratch.path().join("game");
         std::fs::create_dir(&folder).unwrap();
+        // A folder under a drive's root, as on a CI runner, already lets every user read it, which
+        // is the case the second assertion makes on purpose. Only its owner may read this one.
+        let owner = format!("{}:(OI)(CI)F", std::env::var("USERNAME").unwrap());
+        let code = server::run_system32(
+            "icacls.exe",
+            [
+                folder.as_os_str(),
+                OsStr::new("/inheritance:r"),
+                OsStr::new("/grant:r"),
+                OsStr::new(&owner),
+            ],
+        )
+        .unwrap();
+        assert_eq!(code, Some(0));
         let grant_to = |access, account| grant(&folder, access, account, scratch.path());
         assert_eq!(grant_to(Access::Read, unknown), Err(Problem::NotGranted));
         assert_eq!(grant_to(Access::Read, r"BUILTIN\Users"), Ok(()));
