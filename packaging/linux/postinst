@@ -1,0 +1,14 @@
+#!/bin/sh
+# Run by the .deb after unpacking, and by install.sh.
+set -e
+if ! getent passwd sanctuary >/dev/null; then
+    useradd --system --user-group --home-dir /var/lib/sanctuary --no-create-home \
+        --shell /usr/sbin/nologin sanctuary
+fi
+# The settings page writes the configuration here.
+install -d -o sanctuary -g sanctuary -m 0750 /etc/sanctuary
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    systemctl enable sanctuary.service
+    systemctl restart sanctuary.service
+fi

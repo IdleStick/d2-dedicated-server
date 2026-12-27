@@ -1,0 +1,11 @@
+This is a private, self-hosted game realm. It is not Battle.net and has no connection to Blizzard Entertainment.
+
+The person who runs this realm decides who may play here and may remove accounts and characters.
+
+Do not reuse a password from another service for your account here. The game protects passwords with the methods of its time, which are weak by the standards of today.
+
+For security this realm keeps a record of account creations, logins, refused logins, characters and games, together with the network address they came from. It never stores your password in readable form.
+
+Games run on the free program d2-server, licensed under the GNU Affero General Public License version 3 or later. Its source is at https://github.com/5andr0/d2-server. The person who runs this realm must give you the exact source of the version in use when you ask for it.
+
+By creating an account you accept these terms.

@@ -1,0 +1,23 @@
+[package]
+name = "ingress"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+realm-bnet.workspace = true
+realm-internal-api.workspace = true
+realm-service.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+realm-domain.workspace = true
+uuid.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

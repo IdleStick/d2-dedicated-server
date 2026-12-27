@@ -1,0 +1,22 @@
+[package]
+name = "realm-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+realm-domain.workspace = true
+figment.workspace = true
+realm-bnet.workspace = true
+sha2.workspace = true
+tracing.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+figment = { workspace = true, features = ["test"] }
+tempfile.workspace = true

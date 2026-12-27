@@ -1,0 +1,36 @@
+[Unit]
+Description=Sanctuary, a private Diablo II realm
+Wants=network-online.target
+After=network-online.target
+# Keep trying: the machine may be busy or a port briefly taken.
+StartLimitIntervalSec=0
+
+[Service]
+User=sanctuary
+Group=sanctuary
+ExecStart=/opt/sanctuary/sanctuary-server run
+StateDirectory=sanctuary
+StateDirectoryMode=0700
+# Stopping from the admin pages ends with success and stays stopped.
+Restart=on-failure
+RestartSec=10
+# Only the server is told to stop: it ends the engine and the database after the final saves.
+KillMode=mixed
+TimeoutStopSec=150
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/etc/sanctuary
+# The game folder may be in a home directory.
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,71 @@
+[workspace]
+resolver = "3"
+members = ["apps/realm", "apps/ingress", "apps/control", "apps/game-worker", "apps/events", "apps/sanctuary", "apps/window", "apps/updater", "crates/*", "tools/sign-release"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[workspace.dependencies]
+realm-backup = { path = "crates/backup" }
+realm-bnet = { path = "crates/bnet" }
+realm-config = { path = "crates/config" }
+realm-domain = { path = "crates/domain" }
+realm-engine-api = { path = "crates/engine-api" }
+realm-internal-api = { path = "crates/internal-api" }
+realm-persistence = { path = "crates/persistence" }
+realm-credentials = { path = "crates/credentials" }
+realm-save = { path = "crates/save" }
+realm-managed-postgres = { path = "crates/managed-postgres" }
+realm-platform = { path = "crates/platform" }
+realm-service = { path = "crates/service" }
+realm-service-entry = { path = "crates/windows-service-entry" }
+realm-tickets = { path = "crates/tickets" }
+realm-update = { path = "crates/update" }
+
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "0.23"
+# The local time that names a backup: `time` cannot tell it in a program with threads on Linux.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+ed25519-dalek = "3"
+figment = { version = "0.10.19", features = ["env", "toml"] }
+getrandom = "0.4"
+hmac = "0.13"
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
+sysinfo = { version = "0.39", default-features = false, features = ["system"] }
+thiserror = "2.0.24"
+time = { version = "0.3.55", features = ["serde", "formatting", "parsing"] }
+tokio = { version = "1.55.0", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time", "io-util"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+toml_edit = "0.25"
+tracing = "0.1.45"
+tracing-appender = "0.2.5"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+tempfile = "3.27"
+windows-registry = "0.6"
+windows-service = "0.8.1"
+win32job = "2.1"
+uuid = { version = "1.30.0", features = ["serde", "v4", "v7"] }
+zeroize = "1.9"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+expect_used = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+todo = "warn"
+unimplemented = "warn"
+unwrap_used = "warn"

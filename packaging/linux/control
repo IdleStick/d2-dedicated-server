@@ -1,0 +1,10 @@
+Package: sanctuary
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Sanctuary <noreply@localhost>
+Depends: libc6 (>= 2.35), libcrypt1, libexpat1, libgcc-s1, libstdc++6, passwd
+Recommends: xdg-utils
+Section: games
+Priority: optional
+Description: Self-hosted private realm for Diablo II 1.14d
+ Brings its own database and game engine. Includes the Diablo II 1.14d files it needs.

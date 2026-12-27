@@ -1,0 +1,89 @@
+:root {
+  color-scheme: dark;
+  --ground: #14161a;
+  --raised: #1c1f25;
+  --ink: #e6e0d2;
+  --soft: #aca695;
+  --rule: #3b3d42;
+  --lamp: #e0a54e;
+  --on-lamp: #1a1307;
+  --text-font: 'Palatino Linotype', Palatino, 'Book Antiqua', 'P052', 'TeX Gyre Pagella', Georgia, serif;
+  --label-font: 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --ground: #f5f1e6;
+    --raised: #ece6d6;
+    --ink: #22211d;
+    --soft: #575245;
+    --rule: #c6bea9;
+    --lamp: #83500a;
+    --on-lamp: #fff;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 1.0625rem/1.6 var(--text-font); overflow-wrap: break-word; }
+
+.page { max-width: 42rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
+
+a { color: var(--lamp); text-underline-offset: 0.18em; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
+.skip { position: absolute; left: -100vw; }
+.skip:focus { left: 0.5rem; top: 0.5rem; background: var(--raised); padding: 0.4rem 0.8rem; }
+
+.masthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.25rem 1.5rem; padding: 1.1rem 0 0.8rem; border-bottom: 3px double var(--rule); font-family: var(--label-font); font-size: 0.95rem; }
+.masthead .name { font-family: var(--text-font); font-size: 1.35rem; font-variant-caps: small-caps; letter-spacing: 0.06em; color: var(--ink); text-decoration: none; }
+.masthead nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.masthead nav a { color: var(--soft); padding: 0.2rem 0; }
+.masthead nav a[aria-current] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--lamp); text-decoration-thickness: 2px; }
+
+h1 { font-size: clamp(1.75rem, 1.3rem + 2vw, 2.5rem); line-height: 1.2; font-weight: 400; margin: 2.25rem 0 1rem; text-wrap: balance; }
+h2 { font-size: 1.6rem; line-height: 1.25; font-weight: 400; margin: 3.25rem 0 1rem; padding-top: 0.9rem; border-top: 1px solid var(--rule); }
+h3 { font-size: 1.15rem; line-height: 1.35; margin: 1.75rem 0 0.4rem; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.35rem; margin: 0 0 1rem; }
+li { margin-bottom: 0.45rem; }
+li::marker { color: var(--lamp); }
+.lead { font-size: 1.2rem; }
+
+.drawing { display: block; width: 100%; height: auto; margin: 1.5rem 0 0; color: var(--soft); }
+.drawing .solid { fill: var(--ground); }
+.drawing .light { fill: var(--lamp); stroke: none; }
+.drawing .spill { fill: var(--lamp); stroke: none; opacity: 0.18; }
+
+figure { margin: 2rem 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+figcaption, .small { font-family: var(--label-font); font-size: 0.875rem; line-height: 1.5; color: var(--soft); margin-top: 0.5rem; }
+/* The screenshot is wider than the reading column, so that its words can be read. */
+@media (min-width: 60rem) { figure { margin-inline: -7rem; } }
+
+.note { border-left: 3px solid var(--lamp); padding: 0.1rem 0 0.1rem 1rem; margin: 1.5rem 0; }
+.note p:last-child { margin-bottom: 0; }
+
+.button { display: inline-block; background: var(--lamp); color: var(--on-lamp); font-family: var(--label-font); font-weight: 600; text-decoration: none; padding: 0.7rem 1.2rem; border-radius: 2px; }
+.button:hover { text-decoration: underline; }
+
+table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 1rem; line-height: 1.45; }
+caption { text-align: left; font-family: var(--label-font); font-weight: 600; font-size: 0.95rem; padding-bottom: 0.4rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
+thead th { font-family: var(--label-font); font-size: 0.875rem; color: var(--soft); border-bottom: 2px solid var(--soft); }
+tbody th { font-weight: 400; }
+td { width: 36%; font-family: var(--label-font); font-size: 0.9rem; }
+/* Here the second column holds sentences, so it gets more room. */
+.answers td { width: 55%; }
+td.real { color: var(--lamp); font-weight: 600; }
+td.not { color: var(--soft); }
+
+/* Steps are numbered in the margin, like the chapters of a manual. */
+.steps { list-style: none; padding: 0; counter-reset: step; }
+.steps > li { counter-increment: step; position: relative; padding-left: 3rem; margin: 0 0 2rem; }
+.steps > li::before { content: counter(step); position: absolute; left: 0; top: -0.3rem; font-size: 2rem; color: var(--lamp); }
+.steps h2 { margin: 0 0 0.5rem; padding: 0; border: 0; font-size: 1.3rem; }
+
+.key { font-family: var(--label-font); font-size: 0.92em; font-weight: 600; }
+code { font-family: Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace; font-size: 0.9em; background: var(--raised); padding: 0.05em 0.3em; overflow-wrap: anywhere; }
+
+footer { margin-top: 3.5rem; border-top: 3px double var(--rule); padding-top: 1rem; font-family: var(--label-font); font-size: 0.875rem; color: var(--soft); }

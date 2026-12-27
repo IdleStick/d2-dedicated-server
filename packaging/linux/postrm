@@ -1,0 +1,6 @@
+#!/bin/sh
+# Accounts, characters and settings are never deleted here; docs/INSTALL.md says how.
+set -e
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+fi

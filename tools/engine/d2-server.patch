@@ -1,0 +1,362 @@
+diff --git a/crates/d2-server-game/src/character/live_world.rs b/crates/d2-server-game/src/character/live_world.rs
+index 56b43fe..cbedbfa 100644
+--- a/crates/d2-server-game/src/character/live_world.rs
++++ b/crates/d2-server-game/src/character/live_world.rs
+@@ -4660,7 +4660,7 @@ impl LiveWorld {
+                     .and_then(|body| super::native_items::capture(&self.area, index, items, body)),
+             );
+         } else if items_live {
+-            save.carried = Some((loot.carried_item_list(index), gold));
++            save.carried = Some((loot.saved_item_list(index), gold));
+             // Save the most valuable body or an empty list. Preserve an unloaded corpse block
+             // unless a new body holds items.
+             let corpse_live = self.slots[index].as_ref().is_some_and(|slot| slot.corpse_live);
+diff --git a/crates/d2-server-game/src/character/live_world_social_cmds.rs b/crates/d2-server-game/src/character/live_world_social_cmds.rs
+index 4ae694b..a063b7e 100644
+--- a/crates/d2-server-game/src/character/live_world_social_cmds.rs
++++ b/crates/d2-server-game/src/character/live_world_social_cmds.rs
+@@ -180,9 +180,8 @@ impl LiveWorld {
+             .unwrap_or_else(|| i32::from(self.game.clients[index].level)) as u8;
+ 
+         let is_whisper = (1..=15).contains(&target.len());
+-        if !is_whisper && self.try_players_chat_command(index, message) {
+-            return Status::Ok;
+-        }
++        // Changed by Sanctuary, December 2026: no /players here. The realm takes the command and
++        // decides; a changed client could send it in the game's own chat.
+         let msg_type = if is_whisper { CHAT_WHISPER } else { CHAT_PUBLIC };
+ 
+         let Ok(pkt) = writers::chat_start(&ChatStart {
+@@ -279,7 +278,8 @@ impl LiveWorld {
+     }
+ 
+     /// Send a server system chat notice (`0x26`, type `0x04`) to one client or all in-game clients.
+-    pub(super) fn send_system_chat(&mut self, recipient: Option<usize>, message: &[u8]) {
++    // Changed by Sanctuary, December 2026: public, for the realm's own lines.
++    pub fn send_system_chat(&mut self, recipient: Option<usize>, message: &[u8]) {
+         let Ok(pkt) = writers::chat_start(&ChatStart {
+             message_type: CHAT_SYSTEM,
+             language: 0,
+@@ -309,6 +309,7 @@ impl LiveWorld {
+     }
+ 
+     /// Handle `/players <1..=8|auto|reset|0>` public chat commands across all game modes.
++    #[allow(dead_code)] // Changed by Sanctuary, December 2026: no longer called.
+     fn try_players_chat_command(&mut self, index: usize, raw: &[u8]) -> bool {
+         let Ok(text) = std::str::from_utf8(raw) else {
+             return false;
+diff --git a/crates/d2-server-game/src/item/save.rs b/crates/d2-server-game/src/item/save.rs
+index 87435f4..c2cd7f7 100644
+--- a/crates/d2-server-game/src/item/save.rs
++++ b/crates/d2-server-game/src/item/save.rs
+@@ -423,7 +423,10 @@ impl Loot {
+                     item.flags |= record.flags & flag::DISABLED;
+                 }
+             }
+-            item.flags |= record.flags & LOADED_CLEARED_FLAGS;
++            // Changed by Sanctuary, December 2026: a player saved right after an item changed, as when
++            // a stop cancels a trade, also has the flags that last until that item's next update.
++            // The original loads such a save, and that update then clears them.
++            item.flags |= record.flags & (LOADED_CLEARED_FLAGS | super::pickup::END_OF_UPDATE_CLEARED_FLAGS);
+             // Validate the live socket cells before restoring the original
+             // coordinates on the comparison copy, as for equipped roots.
+             for (slot, (filler, &child)) in item.socketed.iter_mut().zip(&source.socketed).enumerate() {
+diff --git a/crates/d2-server-game/src/item/trade.rs b/crates/d2-server-game/src/item/trade.rs
+index d17018a..6990272 100644
+--- a/crates/d2-server-game/src/item/trade.rs
++++ b/crates/d2-server-game/src/item/trade.rs
+@@ -250,6 +250,16 @@ impl Loot {
+         self.inventory(client).trade.backup = Some(buffer);
+     }
+ 
++    /// The player's list for a save. Changed by Sanctuary, December 2026: during a trade that is the
++    /// backup, as in the original. The live list then has the partner's mirrored offers, and the
++    /// owner's own on a grid that a load does not bring back.
++    pub(crate) fn saved_item_list(&mut self, client: usize) -> Vec<u8> {
++        match self.inventory(client).trade.backup.clone() {
++            Some(backup) => backup,
++            None => self.carried_item_list(client),
++        }
++    }
++
+     /// Release the inventory backup.
+     pub(crate) fn free_trade_items(&mut self, client: usize) {
+         let inventory = self.inventory(client);
+diff --git a/crates/d2-server-game/src/monster/live.rs b/crates/d2-server-game/src/monster/live.rs
+index 2962fc5..608879a 100644
+--- a/crates/d2-server-game/src/monster/live.rs
++++ b/crates/d2-server-game/src/monster/live.rs
+@@ -1452,7 +1452,8 @@ impl State {
+     /// unless a custom difficulty scaling override (`1..=8`) is active.
+     pub(crate) fn monster_player_count(&self) -> usize {
+         match self.custom_players {
+-            Some(n) => usize::from(n.clamp(1, 8)),
++            // Changed by Sanctuary, December 2026: as in the original, never below the players present.
++            Some(n) => usize::from(n.clamp(1, 8)).max(dead_state::count_living_players(self) as usize),
+             None => dead_state::count_living_players(self) as usize,
+         }
+     }
+@@ -1460,7 +1461,8 @@ impl State {
+     /// Effective player count used for treasure/NoDrop scaling.
+     pub(crate) fn effective_drop_players(&self) -> i32 {
+         match self.custom_players {
+-            Some(n) => i32::from(n.clamp(1, 8)),
++            // Changed by Sanctuary, December 2026: as in the original, never below the players present.
++            Some(n) => i32::from(n.clamp(1, 8)).max(dead_state::count_living_players(self)),
+             None => dead_state::count_living_players(self),
+         }
+     }
+@@ -1972,7 +1974,8 @@ impl Area {
+         // A single slot scales as one player in Auto mode, even while that player is dead.
+         // An explicit custom scaling override (1..=8) always takes precedence.
+         let player_count = match self.st.custom_players {
+-            Some(n) => usize::from(n.clamp(1, 8)),
++            // Changed by Sanctuary, December 2026: as in the original, never below the players present.
++            Some(_) => self.st.monster_player_count(),
+             None if player_slots <= 1 => 1,
+             None => self.st.monster_player_count(),
+         };
+diff --git a/src/realm.rs b/src/realm.rs
+index 930a831..fc29596 100644
+--- a/src/realm.rs
++++ b/src/realm.rs
+@@ -367,6 +367,10 @@ struct RealmApplication<'a> {
+     frames: AnnouncedRealmFrames,
+     live: Option<LiveRealm>,
+     soj: Option<soj::Participant>,
++    // Changed by Sanctuary, December 2026: see `LiveGameShared::players`.
++    players: Option<&'a std::sync::atomic::AtomicU8>,
++    // Changed by Sanctuary, December 2026: see `LiveGameShared::lines`.
++    lines: Option<&'a std::sync::Mutex<Vec<Vec<u8>>>>,
+ }
+ 
+ /// Build the live world off the frame thread. Frames run without a world until
+@@ -833,13 +837,8 @@ pub fn serve_with_options(
+     };
+ 
+     // Even a single participating game needs the pool's relay for sales from other hosts.
+-    if config.live_world
+-        && (profile.is_some()
+-            || realm_proof.is_some()
+-            || config.game_slots > 1
+-            || config.seats == 1
+-            || config.soj_threshold.is_some())
+-    {
++    // Changed by Sanctuary, December 2026: one slot too, so that `/players` reaches the game.
++    if config.live_world {
+         return live_pool::serve(
+             listener,
+             profile,
+@@ -988,6 +987,8 @@ fn serve_game(
+                         frames: AnnouncedRealmFrames::default(),
+                         live: live_world.map(|_| LiveRealm::new(live_building)),
+                         soj: None,
++                        players: None, // Changed by Sanctuary, December 2026
++                        lines: None, // Changed by Sanctuary, December 2026
+                     };
+                     multi_peer::run_realm_with_compression(
+                         data_listener,
+@@ -1476,6 +1477,8 @@ impl Control {
+                 (SUCCESS, Some(create))
+             }
+             RequestKind::Join(join) => return game.offer(self, &request, join, tables, seats),
++            // Changed by Sanctuary, December 2026: a live world is hosted by `live_pool`.
++            RequestKind::Players { .. } | RequestKind::Say { .. } => (REFUSED, None),
+         };
+         self.store
+             .put_reply(request.seqno, &request.reply(result, game.game_id))?;
+@@ -2464,6 +2467,19 @@ impl MultiPeerApplication for RealmApplication<'_> {
+     }
+ 
+     fn advance(&mut self, _: u32, inputs: &[PeerInput]) -> io::Result<Vec<PeerReply>> {
++        // Changed by Sanctuary, December 2026: apply the realm's `/players`; it tells everybody.
++        let players = self.players.map_or(0, |n| n.swap(0, std::sync::atomic::Ordering::Relaxed));
++        if players != 0 && let Some(world) = self.live.as_mut().and_then(LiveRealm::installed) {
++            world.set_difficulty_scaling(Some(players), true);
++        }
++        // Changed by Sanctuary, December 2026: say the realm's lines to everybody.
++        if let Some(mut lines) = self.lines.and_then(|lines| lines.lock().ok())
++            && let Some(world) = self.live.as_mut().and_then(LiveRealm::installed)
++        {
++            for line in lines.drain(..) {
++                world.send_system_chat(None, &line);
++            }
++        }
+         for input in inputs {
+             self.character_mut(input.peer)?
+                 .application
+@@ -4540,6 +4556,8 @@ mod tests {
+                 frames: AnnouncedRealmFrames::default(),
+                 live: None,
+                 soj: None,
++                players: None, // Changed by Sanctuary, December 2026
++                lines: None, // Changed by Sanctuary, December 2026
+             }
+         }
+ 
+diff --git a/src/realm/live_pool.rs b/src/realm/live_pool.rs
+index 0121bfc..e1ce191 100644
+--- a/src/realm/live_pool.rs
++++ b/src/realm/live_pool.rs
+@@ -31,8 +31,15 @@ struct LiveGameShared {
+     window: Arc<InitialFrameWindow>,
+     promotion: PromotionGate,
+     stop: StopHandle,
++    // Changed by Sanctuary, December 2026: a `/players` number the next frame applies; 0 is none.
++    players: std::sync::atomic::AtomicU8,
++    // Changed by Sanctuary, December 2026: lines the next frame says.
++    lines: std::sync::Mutex<Vec<Vec<u8>>>,
+ }
+ 
++// Changed by Sanctuary, December 2026: more waiting lines than this are refused.
++const WAITING_LINES: usize = 8;
++
+ struct LiveGame<'scope> {
+     hosted: HostedGame,
+     shared: Arc<LiveGameShared>,
+@@ -253,6 +260,35 @@ impl<'scope, 'env> LivePool<'scope, 'env> {
+                 let seats = game.shared.seats(&game.events);
+                 game.hosted.offer(control, &request, join, tables, &seats)
+             }
++            // Changed by Sanctuary, December 2026
++            &RequestKind::Players { game_id, players } => {
++                let game = self.games.iter().flatten().find(|game| game.shared.game_id == game_id);
++                let result = match game {
++                    Some(game) => {
++                        game.shared.players.store(players, std::sync::atomic::Ordering::Relaxed);
++                        SUCCESS
++                    }
++                    None => REFUSED,
++                };
++                control
++                    .store
++                    .put_reply(request.seqno, &request.reply(result, game_id))
++            }
++            // Changed by Sanctuary, December 2026
++            RequestKind::Say { game_id, line } => {
++                let game = self.games.iter().flatten().find(|game| game.shared.game_id == *game_id);
++                let waiting = game.and_then(|game| game.shared.lines.lock().ok());
++                let result = match waiting {
++                    Some(mut lines) if lines.len() < WAITING_LINES => {
++                        lines.push(line.clone());
++                        SUCCESS
++                    }
++                    _ => REFUSED,
++                };
++                control
++                    .store
++                    .put_reply(request.seqno, &request.reply(result, *game_id))
++            }
+         }
+     }
+ 
+@@ -282,6 +318,8 @@ impl<'scope, 'env> LivePool<'scope, 'env> {
+             window,
+             promotion: PromotionGate::default(),
+             stop: StopHandle::default(),
++            players: Default::default(), // Changed by Sanctuary, December 2026
++            lines: Default::default(), // Changed by Sanctuary, December 2026
+         });
+         let settings = LiveGameSettings {
+             expansion: create.expansion,
+@@ -319,6 +357,8 @@ impl<'scope, 'env> LivePool<'scope, 'env> {
+                         frames: AnnouncedRealmFrames::default(),
+                         live: Some(live),
+                         soj: participant,
++                        players: Some(&shared.players), // Changed by Sanctuary, December 2026
++                        lines: Some(&shared.lines), // Changed by Sanctuary, December 2026
+                     };
+                     multi_peer::run_realm_routed(
+                         logons,
+diff --git a/src/realm/pool.rs b/src/realm/pool.rs
+index 8123b05..8c3bedf 100644
+--- a/src/realm/pool.rs
++++ b/src/realm/pool.rs
+@@ -230,6 +230,10 @@ impl Pool<'_> {
+                 };
+                 entry.hosted.offer(control, &request, join, tables, &seats)
+             }
++            // Changed by Sanctuary, December 2026: these games have no live world.
++            RequestKind::Players { .. } | RequestKind::Say { .. } => control
++                .store
++                .put_reply(request.seqno, &request.reply(REFUSED, 0)),
+         }
+     }
+ 
+diff --git a/src/realm/wire.rs b/src/realm/wire.rs
+index ad632c8..197fb5d 100644
+--- a/src/realm/wire.rs
++++ b/src/realm/wire.rs
+@@ -11,6 +11,13 @@ const CREATE_GAME: u16 = 0x20;
+ const JOIN_GAME: u16 = 0x21;
+ const UPDATE_GAME_INFO: u16 = 0x22;
+ const CLOSE_GAME: u16 = 0x23;
++// Changed by Sanctuary, December 2026: a request of our own, to set a game's `/players` number.
++// Body: game ID (u32), players (u32).
++const SET_PLAYERS: u16 = 0x40;
++// Likewise ours: a line in the chat of everybody in a game.
++// Body: game ID (u32), then 1 to `MAX_LINE` bytes of printable ASCII and a zero.
++const SAY: u16 = 0x41;
++const MAX_LINE: usize = 200;
+ const FAILED: u32 = 1;
+ const REQUEST_BYTES: usize = 1024;
+ const CREATE_BYTES: usize = 512;
+@@ -34,6 +41,9 @@ pub(super) struct Request {
+ pub(super) enum RequestKind {
+     Create(Create),
+     Join(Join),
++    // Changed by Sanctuary, December 2026
++    Players { game_id: u16, players: u8 },
++    Say { game_id: u16, line: Vec<u8> },
+ }
+ 
+ #[derive(Debug, PartialEq, Eq)]
+@@ -66,6 +76,9 @@ impl Request {
+         let (packet_type, game_id) = match &self.kind {
+             RequestKind::Create(_) => (CREATE_GAME, if result == 0 { game_id } else { 0 }),
+             RequestKind::Join(join) => (JOIN_GAME, join.game_id),
++            // Changed by Sanctuary, December 2026
++            RequestKind::Players { game_id, .. } => (SET_PLAYERS, *game_id),
++            RequestKind::Say { game_id, .. } => (SAY, *game_id),
+         };
+         game_reply(packet_type, self.seqno, result, u32::from(game_id))
+     }
+@@ -109,6 +122,9 @@ fn decode_for(frame: &[u8], native: bool) -> io::Result<DecodedRequest> {
+             },
+         ) if frame.len() <= JOIN_BYTES => join(gameid, token, tail),
+         (CREATE_GAME | JOIN_GAME, _) => None,
++        // Changed by Sanctuary, December 2026
++        (SET_PLAYERS, _) => set_players(&frame[HEADER_LEN..]),
++        (SAY, _) => say(&frame[HEADER_LEN..]),
+         _ => return Ok(DecodedRequest::Ignored),
+     };
+ 
+@@ -134,6 +150,28 @@ fn decode_for(frame: &[u8], native: bool) -> io::Result<DecodedRequest> {
+     })
+ }
+ 
++// Changed by Sanctuary, December 2026
++fn set_players(body: &[u8]) -> Option<RequestKind> {
++    let (game_id, players) = body.split_first_chunk::<4>()?;
++    let players = u32::from_le_bytes(players.try_into().ok()?);
++    (1..=8).contains(&players).then_some(RequestKind::Players {
++        game_id: u32::from_le_bytes(*game_id).try_into().ok()?,
++        players: players as u8,
++    })
++}
++
++// Changed by Sanctuary, December 2026
++fn say(body: &[u8]) -> Option<RequestKind> {
++    let (game_id, text) = body.split_first_chunk::<4>()?;
++    let line = text.strip_suffix(&[0])?;
++    let printable = line.iter().all(|byte| (b' '..=b'~').contains(byte));
++    ((1..=MAX_LINE).contains(&line.len()) && printable).then_some(())?;
++    Some(RequestKind::Say {
++        game_id: u32::from_le_bytes(*game_id).try_into().ok()?,
++        line: line.to_vec(),
++    })
++}
++
+ fn create(
+     ladder: u8,
+     expansion: u8,

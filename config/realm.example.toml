@@ -1,0 +1,118 @@
+# Sanctuary configuration. Every setting is optional: an empty file runs on one machine.
+#
+# Pass it with `--config <path>` or SANCTUARY_CONFIG; that file must exist. Without either, the
+# platform default is read if present:
+#   Windows: %PROGRAMDATA%\sanctuary\config\realm.toml
+#   Linux:   /etc/sanctuary/realm.toml
+# Every key can be overridden by SANCTUARY_<SECTION>__<KEY>, for example
+# SANCTUARY_LOGGING__FILTER=debug. Unknown keys are errors. Relative paths are relative to the
+# folder of this file.
+# Values shown are the built-in defaults; commented keys are unset by default.
+
+[realm]
+name = "Sanctuary"
+description = "A private Diablo II realm"
+motd = "Welcome to Sanctuary"
+# Folder with your own CheckRevision.mpq, or with the bncache.dat of a Diablo II that has it. Never put
+# either in the project. Unset: the game folder beside the programs or, on Windows, taken from the
+# Diablo II of this computer.
+# version_check_dir = "version-check"
+# false also lets in players whose game answers the version check differently, as changed files do.
+check_game_version = true
+# true lets in only players who send CD keys that look real, and each key only once at a time. It
+# cannot tell genuine keys from made-up ones, and copies of one Diablo II folder share a key.
+check_cd_keys = false
+# 32 random bytes that seal stored password hashes and key the fingerprints of CD keys. Unset:
+# kept in the state directory and created at first start. Back it up: without it every password
+# must be reset and banned CD keys are no longer recognised.
+# credential_key_file = "credential.key"
+max_characters_per_account = 18
+allow_account_creation = true
+# The player history (logins, characters, games, with the address) is deleted after this many days.
+player_history_days = 365
+# A new ladder season starts by itself when the running one is this many months old: every ladder
+# character becomes a non-ladder one and keeps what it owns. Unset: only by hand, on the Ladder page.
+# ladder_season_months = 6
+# With your own database server there are no backups: true lets the timed reset run all the same.
+ladder_reset_without_backup = false
+# Characters nobody has played for this many days are removed; their names become free and the
+# account page can bring them back. Battle.net used 90 days. Unset: nothing is ever removed.
+# character_expiry_days = 90
+
+[network]
+# The unmodified 1.14d client always dials TCP 6112 (realm) and TCP 4000 (games). Other bind
+# ports work only if a NAT or port forward maps those public ports onto them.
+realm_bind = "0.0.0.0:6112"
+ingress_bind = "0.0.0.0:4000"
+# Addresses handed to clients: "auto" or an explicit IP (not 0.0.0.0).
+# Automatic detection is not implemented yet.
+advertised_realm = "auto"
+advertised_ingress = "auto"
+
+# The admin pages and their API. There is no login: whoever can use this computer can manage
+# Sanctuary, so only a loopback address is accepted.
+[admin]
+# bind = "127.0.0.1:8110"
+# Default: the admin-ui folder next to the program.
+# ui_dir = "admin-ui"
+
+[health]
+# /healthz and /readyz. Keep this private.
+bind = "127.0.0.1:8100"
+
+[internal]
+# Private endpoints between the parts of the realm. Never expose them to the Internet.
+# At least 32 characters. Unset: a random one per start. Prefer SANCTUARY_INTERNAL__TOKEN.
+# token = "..."
+control_bind = "127.0.0.1:8200"
+control_url = "http://127.0.0.1:8200"
+worker_bind = "127.0.0.1:8210"
+worker_url = "http://127.0.0.1:8210"
+
+[worker]
+# Logical game servers hosted here. Each has its own DClone progression.
+gsids = [1]
+# Your licensed Diablo II 1.14d installation. Read-only: never copied or written.
+# Unset: the game folder beside the programs or, on Windows, the installed Diablo II. Without one
+# of them no games can be hosted.
+# game_dir = "C:/Program Files (x86)/Diablo II"
+# Unset: engine/d2-server next to the executable. A bare name is looked up on PATH.
+# engine_program = "engine/d2-server"
+engine_args = []
+# Port 0 picks a free one.
+engine_store_bind = "127.0.0.1:0"
+engine_listen = "127.0.0.1:4001"
+# Games at once per engine, at most 64. The memory limit below decides how many of them fit.
+game_slots = 64
+# What the game engines together may take, in MB; at least 256. A game takes about 90 MB. No new
+# game is opened when the next one would not fit; running games are never ended for it.
+memory_limit_mb = 2048
+# Stones of Jordan sold per DClone activation. Unset: DClone is off.
+# soj_threshold = 100
+# Lets any player make a game harder with better rewards by typing /players 2 to 8. The original
+# Battle.net did not allow this.
+players_command = false
+
+[database]
+# Set to use your own PostgreSQL server; unset, Sanctuary runs its own. It holds a password:
+# prefer the environment variable SANCTUARY_DATABASE__URL over writing it here.
+# url = "postgres://user:password@127.0.0.1:5432/sanctuary"
+max_connections = 10
+# For the managed server: the folder with initdb and postgres (unset: next to the executable).
+# bin_dir = "pgsql/bin"
+port = 5433
+
+[backup]
+# A backup of accounts and characters is made every day, only with the managed database.
+# Unset: the backups folder of the state directory. Another drive protects against a broken disk.
+# folder = "D:/SanctuaryBackups"
+# How many of the newest backups stay; at least 1.
+keep = 7
+
+[logging]
+# "json" or "pretty"; logs go to stdout and to a file per day, of which 14 are kept.
+format = "json"
+# tracing filter directives, for example "info,sqlx=warn".
+filter = "info"
+# Default: the logs folder of the state directory.
+# directory = "logs"

@@ -1,0 +1,17 @@
+/target/
+node_modules/
+dist/
+__pycache__/
+
+# Local configuration and secrets. Only *.example.* files are committed.
+.env
+/config/*
+!/config/*.example.toml
+
+# Diablo II files
+*.mpq
+*.MPQ
+*.d2s
+*.D2S
+Game.exe
+Diablo II.exe

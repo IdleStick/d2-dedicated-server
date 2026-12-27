@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a realm · Sanctuary</title>
+<meta name="description" content="Somebody invited you to their Diablo II 1.14d realm. Add it to your gateway list with the join file, or by hand, and create an account.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Join a realm · Sanctuary">
+<meta property="og:description" content="Somebody invited you to their Diablo II 1.14d realm. Add it to your gateway list with the join file, or by hand, and create an account.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<div class="page">
+<header class="masthead">
+  <a class="name" href="index.html">Sanctuary</a>
+  <nav aria-label="Pages">
+    <a href="index.html">About</a>
+    <a href="host.html">Host a realm</a>
+    <a href="join.html" aria-current="page">Join a realm</a>
+  </nav>
+</header>
+<main id="content">
+<h1>Join a realm</h1>
+<p class="lead">A realm is a server that somebody runs on their own computer, in the place of Battle.net. You play on it with your own Diablo&nbsp;II, and it appears in the game’s gateway list beside the original ones.</p>
+
+<h2>What you need</h2>
+<ul>
+  <li>Your own Diablo II with Lord of Destruction, version 1.14d.</li>
+  <li>The join file from the realm’s owner, or the realm’s address.</li>
+</ul>
+
+<h2>With the join file (Windows)</h2>
+<p>The join file is a small file whose name ends in <code>.cmd</code>. It adds the realm to your gateway list and changes nothing else.</p>
+<p>A <code>.cmd</code> file can run commands on your computer, so open only one from somebody you trust. You can read it first: right-click it and open it with Notepad.</p>
+<ol>
+  <li>Close Diablo II.</li>
+  <li>Double-click the file. Windows may warn you before it runs it. A window says what happened. Read it, then press a key to close it.</li>
+  <li>Start Diablo II. Click <span class="key">Gateway</span>, choose the realm’s name, then click <span class="key">Battle.net</span>.</li>
+  <li>Create an account.</li>
+</ol>
+
+<div class="note">
+  <p><strong>Use a password you use nowhere else.</strong> The game is old and protects passwords only weakly, and the realm runs on somebody’s own computer.</p>
+</div>
+
+<h2>By hand</h2>
+<ol>
+  <li>Start Diablo II once and close it again, so that the list exists.</li>
+  <li>Open the Windows program <span class="key">Registry Editor</span> and go to <code>HKEY_CURRENT_USER\Software\Battle.net\Configuration</code>.</li>
+  <li>Open <code>Diablo II Battle.net gateways</code> and add three lines at the end: the realm’s address, then <code>0</code>, then the name you want to see.</li>
+  <li>Start Diablo II, click <span class="key">Gateway</span>, choose the new entry, then <span class="key">Battle.net</span>, and create an account.</li>
+</ol>
+<p>Each gateway takes exactly three lines, below two lines at the top that belong to the game. With a line too many or too few, Diablo II stops at the start with an error. To remove the realm, delete its three lines.</p>
+
+<h2>If it does not work</h2>
+<table class="answers">
+  <thead><tr><th scope="col">What you see</th><th scope="col">What to do</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">“Server Down” when you create your first character</th><td>This can happen once, right after you make a new account. Click OK and create the character again.</td></tr>
+    <tr><th scope="row">The realm is gone from the list</th><td>Battle.net can send the game a newer list that replaces yours. Run the join file again.</td></tr>
+    <tr><th scope="row">The game goes somewhere else, whatever you choose</th><td>A registry value called <code>BNETIP</code> overrides the list. <a href="https://github.com/__REPOSITORY__/blob/main/docs/INSTALL.md#point-a-diablo-ii-client-at-your-realm">Where to find it</a></td></tr>
+    <tr><th scope="row">You cannot connect</th><td>Ask the owner whether the realm is running and whether its address has changed.</td></tr>
+  </tbody>
+</table>
+</main>
+<footer>
+  <p>Sanctuary is a fan project. It is not made, endorsed or supported by Blizzard Entertainment. Diablo and Battle.net are trademarks of Blizzard Entertainment, Inc.</p>
+  <p><a href="https://github.com/__REPOSITORY__">Source code and documents on GitHub</a></p>
+</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Sanctuary's stand-in for the crate of the same name, which has no licence and so may not be
+# distributed. It is linked into d2-server, hence that program's licence.
+[package]
+name = "bnet-crypt-vm"
+# The version that d2-server's lock file names, so that building with this crate changes no other line.
+version = "0.5.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+
+# A workspace of its own, so that it is never taken for a member of Sanctuary's.
+[workspace]

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanctuary: your own Diablo II 1.14d realm</title>
+<meta name="description" content="Run your own realm for Diablo II 1.14d on your own computer. Friends connect with the original, unchanged game.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sanctuary: your own Diablo II 1.14d realm">
+<meta property="og:description" content="Run your own realm for Diablo II 1.14d on your own computer. Friends connect with the original, unchanged game.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the text</a>
+<div class="page">
+<header class="masthead">
+  <a class="name" href="index.html">Sanctuary</a>
+  <nav aria-label="Pages">
+    <a href="index.html" aria-current="page">About</a>
+    <a href="host.html">Host a realm</a>
+    <a href="join.html">Join a realm</a>
+  </nav>
+</header>
+<main id="content">
+<h1>Your own Diablo&nbsp;II&nbsp;1.14d realm, on your own computer.</h1>
+<p class="lead">You run one program. Your friends choose <span class="key">Battle.net</span> in the game’s own menu and find accounts, characters kept on your computer, chat, a game list, and games for up to eight players.</p>
+
+<svg class="drawing" viewBox="0 0 640 210" role="img" aria-labelledby="drawing-title">
+  <title id="drawing-title">A small walled house at night with one lit doorway, among bare trees and dark hills.</title>
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 140C60 104 122 100 180 122S250 112 270 108M370 108C420 92 462 124 522 112S600 90 640 108" opacity="0.5"/>
+    <path d="M540 24a22 22 0 1 0 22 32 18 18 0 0 1-22-32z"/>
+    <path d="M42 36h.1M128 58h.1M196 24h.1M244 68h.1M408 38h.1M466 16h.1M492 64h.1M610 74h.1" stroke-width="3"/>
+    <path d="M104 178c5-34 4-62-1-92M102 134L76 112l-7-22M78 114l-20-3M103 116l23-24 3-20M122 96l18-8M102 98L89 68l4-17M94 80L80 68"/>
+    <path d="M548 178c-4-28-3-48 3-70M549 144l25-21 6-19M572 125l19-3M550 124l-17-21-1-17M538 109l-13-9"/>
+    <path class="solid" d="M160 178v-30h16v7h14v-7h16v7h14v-7h16v7h14v-7h20v30M370 178v-30h20v7h14v-7h16v7h14v-7h16v7h14v-7h16v30"/>
+    <path d="M176 166h14M214 170h12M244 164h14M386 168h14M420 164h12M452 170h14"/>
+    <path class="solid" d="M270 178v-74l50-40 50 40v74"/>
+    <path d="M256 115l64-52 64 52M320 63V44"/>
+    <circle class="light" cx="320" cy="42" r="3.5"/>
+    <path class="light" d="M304 178v-36c0-12 7-19 16-22 9 3 16 10 16 22v36z"/>
+    <path class="spill" d="M304 179h32l36 29h-104z"/>
+    <path d="M287 124v14M353 124v14"/>
+    <path d="M24 180c90-3 180-2 280-2M336 178c100 0 190-1 280 2"/>
+  </g>
+</svg>
+
+<div class="note">
+  <p><strong>Sanctuary is new.</strong> Real 1.14d games play on it in tests, and nobody has played on it for long. Read <a href="#closeness">what is proven and what is not</a> before you invite people.</p>
+</div>
+
+<p><a class="button" href="https://github.com/__REPOSITORY__/releases/latest">Download the latest release</a></p>
+<p class="small">This opens the download page on GitHub. If it lists no file, no version has been released yet. To run a realm, follow <a href="host.html">Host a realm</a>. If somebody sent you to theirs, read <a href="join.html">Join a realm</a>.</p>
+
+<figure>
+  <a href="img/overview.png"><img src="img/overview.png" width="1475" height="1390" alt="The Sanctuary window on its Overview page. It says the realm is ready, and shows 2 players online, 1 game, 2 of 2 game servers working and the memory used by games. Below that is the form that saves the join file for players, and the list of game servers. A menu on the left lists games, accounts, characters, bans, ladder, Diablo Clone, history, backups and settings."></a>
+  <figcaption>The window the owner of a realm works in, shown with sample data. Click the picture to see it at full size.</figcaption>
+</figure>
+
+<h2>What it does</h2>
+<h3>For players</h3>
+<ul>
+  <li>Accounts and login, with Blizzard’s own version check.</li>
+  <li>Classic and Expansion, softcore and hardcore, ladder and non-ladder.</li>
+  <li>Chat channels, whispers, a game list, games with passwords and the ladder board.</li>
+  <li>Normal, Nightmare and Hell, trading, Diablo Clone and the Pandemonium event.</li>
+</ul>
+<h3>For the owner of the realm</h3>
+<ul>
+  <li>One program with its own database, running in the background, with one window to manage it.</li>
+  <li>A backup of every account and character each day, and a page to restore one.</li>
+  <li>Kicks, bans, channel moderators, ladder seasons and a history of logins and games.</li>
+  <li>No custom balance. Extras such as <code>/players</code> and the expiry of unused characters are off until you switch them on.</li>
+</ul>
+
+<h2 id="closeness">How close is it to Battle.net?</h2>
+<p>Sanctuary does not contain Blizzard’s server. The games run on <a href="https://github.com/5andr0/d2-server">d2-server</a>, an engine rebuilt from the original’s reverse-engineered code. It reads monsters, items and drop rates from your own 1.14d files.</p>
+
+<table>
+  <caption>What has been checked</caption>
+  <thead><tr><th scope="col">Part</th><th scope="col">Checked with</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Accounts, login, chat, game list, ladder board and ladder seasons</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">Classic and Expansion, softcore and hardcore, ladder and non-ladder characters</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">Fighting, parties, merchants, saving and joining again</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">Trading, including a connection that drops during a trade</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">Permanent death of hardcore characters</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">Diablo Clone: Stone of Jordan sales, the clone and the Annihilus</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">Pandemonium event: red portals, organs and the fight in Uber Tristram</th><td class="real">The real game</td></tr>
+    <tr><th scope="row">End of the Pandemonium event: organs from the lesser bosses, Hellfire Torch, Standard of Heroes</th><td>Automated tests only</td></tr>
+    <tr><th scope="row">Cube recipes and unique items that are only for the ladder</th><td>Automated tests only</td></tr>
+    <tr><th scope="row">The complete quest line, every skill, mercenaries, gambling, crafting, player killing, the cow level, key drops</th><td class="not">Not checked</td></tr>
+    <tr><th scope="row">Starting with the computer, before anyone signs in</th><td class="not">Not checked</td></tr>
+  </tbody>
+</table>
+
+<h3>What cannot be promised</h3>
+<ul>
+  <li><strong>Exact behaviour.</strong> Nobody has compared every monster, skill and drop with the original side by side.</li>
+  <li><strong>The Pandemonium event’s numbers.</strong> The 1.14d game does not contain the cube recipes or how the three great bosses act. Both are reconstructions.</li>
+  <li><strong>How many Stones of Jordan summon Diablo Clone.</strong> No figure from Blizzard was found, so the owner of the realm chooses the number. Until then the clone is off.</li>
+</ul>
+<h3>What Battle.net had and Sanctuary does not</h3>
+<ul>
+  <li>Cheat and bot detection.</li>
+  <li>Proof that a CD key is genuine. Only Blizzard can check that.</li>
+  <li>More than one realm to choose from.</li>
+</ul>
+
+<h2>What you need to host</h2>
+<ul>
+  <li>Windows 10 or 11, or Linux (Debian 12 or newer, Ubuntu 22.04 or newer), 64-bit.</li>
+  <li>Your own Diablo II with Lord of Destruction, updated to 1.14d. The download contains no Diablo II files. On Windows, Sanctuary finds the Diablo II installed on the same computer by itself.</li>
+</ul>
+<p><a href="host.html">The steps to set up a realm</a></p>
+
+<h2>Is it safe and legal?</h2>
+<ul>
+  <li>Sanctuary is open source under the MIT licence. The changes it makes to the game engine are under the AGPL-3.0, like the engine.</li>
+  <li>Only two ports face the Internet. The database, the engine and the management pages answer on the host’s computer only.</li>
+  <li>The management pages have no password. Anyone who can use that computer can change the realm.</li>
+  <li>Passwords are never stored or shown in readable form.</li>
+  <li>The Windows installer is not signed, so Windows may warn you about it.</li>
+  <li>Reading the rules of Blizzard’s licence, and keeping to them, is the host’s own responsibility.</li>
+</ul>
+</main>
+<footer>
+  <p>Sanctuary is a fan project. It is not made, endorsed or supported by Blizzard Entertainment. Diablo and Battle.net are trademarks of Blizzard Entertainment, Inc.</p>
+  <p><a href="https://github.com/__REPOSITORY__">Source code and documents on GitHub</a></p>
+</footer>
+</div>
+</body>
+</html>

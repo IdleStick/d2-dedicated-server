@@ -1,0 +1,40 @@
+[package]
+name = "control"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+realm-backup.workspace = true
+realm-bnet.workspace = true
+realm-config.workspace = true
+realm-credentials.workspace = true
+realm-domain.workspace = true
+realm-engine-api.workspace = true
+realm-internal-api.workspace = true
+realm-persistence.workspace = true
+realm-platform.workspace = true
+realm-save.workspace = true
+realm-service.workspace = true
+realm-tickets.workspace = true
+realm-update.workspace = true
+axum = { workspace = true, features = ["query"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+tokio-util.workspace = true
+reqwest = { workspace = true, features = ["rustls"] }
+toml_edit.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+sqlx.workspace = true
+tempfile.workspace = true

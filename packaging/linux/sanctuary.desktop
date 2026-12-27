@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sanctuary
+Comment=Your private Diablo II realm
+Exec=/opt/sanctuary/Sanctuary
+Icon=/opt/sanctuary/icon.ico
+Terminal=false
+Categories=Game;
