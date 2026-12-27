@@ -1,7 +1,7 @@
 use std::{fmt, future::Future};
 
 use realm_domain::{AccountId, text_enum};
-use sqlx::Row;
+use sqlx::{PgConnection, Row};
 use uuid::Uuid;
 
 use crate::admin::insert_audit;
@@ -61,18 +61,8 @@ pub trait AccountRepository {
 
 impl AccountRepository for PgStore {
     async fn create_account(&self, account: &NewAccount) -> Result<(), PersistenceError> {
-        sqlx::query(
-            "INSERT INTO accounts (id, name, name_key, credential_scheme, credential) \
-             VALUES ($1, $2, $3, $4, $5)",
-        )
-        .bind(Uuid::from(account.id))
-        .bind(&account.name)
-        .bind(&account.name_key)
-        .bind(&account.credential.scheme)
-        .bind(&account.credential.bytes)
-        .execute(&self.pool)
-        .await?;
-        Ok(())
+        let mut connection = self.pool.acquire().await?;
+        insert_account(&mut connection, account).await
     }
 
     async fn find_account(&self, name_key: &str) -> Result<Option<Account>, PersistenceError> {
@@ -99,7 +89,38 @@ impl AccountRepository for PgStore {
     }
 }
 
+async fn insert_account(
+    connection: &mut PgConnection,
+    account: &NewAccount,
+) -> Result<(), PersistenceError> {
+    sqlx::query(
+        "INSERT INTO accounts (id, name, name_key, credential_scheme, credential) \
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(Uuid::from(account.id))
+    .bind(&account.name)
+    .bind(&account.name_key)
+    .bind(&account.credential.scheme)
+    .bind(&account.credential.bytes)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 impl PgStore {
+    /// [`AccountRepository::create_account`] with its audit entry in the same transaction.
+    pub async fn create_account_audited(
+        &self,
+        account: &NewAccount,
+        audit: &NewAuditEntry,
+    ) -> Result<(), PersistenceError> {
+        let mut tx = self.pool.begin().await?;
+        insert_account(&mut tx, account).await?;
+        insert_audit(&mut tx, audit).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     /// Makes an account a chat moderator of the whole realm, or no longer one, with its audit
     /// entry.
     pub async fn set_chat_moderator(

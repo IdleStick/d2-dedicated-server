@@ -53,3 +53,5 @@ The GitHub workflows (`CI`) ran green on Windows and Linux for 0.3.1 on 2026-12-
 ## Decisions
 
 All ADRs in [decisions/](decisions/) are accepted; 0001 is superseded by 0011. The owner's decisions are listed in [OPEN_QUESTIONS_AND_RISKS.md](OPEN_QUESTIONS_AND_RISKS.md#1-owner-decisions).
+
+The admin API can import an account (by its stored password hash) and a 1.14d `.d2s` character into it (`POST /api/import/accounts`, `/api/import/characters`; see `docs/ADMIN_API.md`). Run on 2026-12-27 against a private server: the imported account logged in with its plaintext password, listed and joined with a level 88 ladder sorceress, and a clean leave saved it as version 2. Windows only; not run on Linux.

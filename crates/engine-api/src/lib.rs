@@ -46,6 +46,11 @@ pub struct GameSpec {
 #[serde(transparent)]
 pub struct SaveFormat(pub String);
 
+impl SaveFormat {
+    /// The 1.14d character file, which the realm stores as the client writes it.
+    pub const D2S: &str = "d2s";
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct CharacterSave {
     pub format: SaveFormat,

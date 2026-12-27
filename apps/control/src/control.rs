@@ -670,19 +670,13 @@ pub(crate) fn summary_of(character: &Character, save: &[u8]) -> Result<Character
     if header.status.hardcore() != hardcore || header.status.expansion() != expansion {
         return Err(refuse(Refusal::ModeMismatch, "its modes differ"));
     }
-    Ok(CharacterSummary {
-        level: header.level,
-        highest_difficulty: header.status.highest_difficulty(),
-        dead: header.status.dead(),
-        appearance: header.appearance,
-        // Only the ladder reads it: a save the realm cannot follow that far is still the
-        // player's progress, so it is stored and the experience stays as it was.
-        experience: realm_save::experience(save).unwrap_or_else(|error| {
-            tracing::warn!(character = %character.id, %error, "experience unreadable");
-            character.summary.experience
-        }),
-        title_progression: header.status.progression(),
-    })
+    // Only the ladder reads the experience: a save the realm cannot follow that far is still the
+    // player's progress, so it is stored and the experience stays as it was.
+    let experience = realm_save::experience(save).unwrap_or_else(|error| {
+        tracing::warn!(character = %character.id, %error, "experience unreadable");
+        character.summary.experience
+    });
+    Ok(CharacterSummary::from_header(&header, experience))
 }
 
 /// What a logical server is called until the owner names it.

@@ -14,7 +14,7 @@ use realm_bnet::bncs::{
 };
 use realm_bnet::frame;
 use realm_credentials::SCHEME;
-use realm_domain::AccountId;
+use realm_domain::{AccountId, AccountNameError, validate_account_name};
 use realm_persistence::{
     Account, AccountStatus, CdKeyDigest, Conflict, Credential, NewAccount, NewAuditEntry,
     NewPlayerEvent, PersistenceError, PlayerEventKind,
@@ -32,11 +32,6 @@ use crate::{Realm, Store, log_failure};
 
 /// The port the client dials; an advertised address is reached through a forward of it.
 const CLIENT_REALM_PORT: u16 = 6112;
-/// The client's edit box.
-const MAX_ACCOUNT_NAME: usize = 15;
-/// Realm policy, as is the set of characters: the client's own rules are unknown.
-const MIN_ACCOUNT_NAME: usize = 2;
-const ACCOUNT_PUNCTUATION: &str = "-_.[]";
 /// Outside the codes the client names, so that it shows its general failure.
 const CREATION_REFUSED: u32 = 9;
 /// The message of the day must leave room in its frame.
@@ -361,15 +356,12 @@ impl<S: Store> Connection<'_, S> {
         if !realm.config.realm.allow_account_creation {
             return Ok(refused);
         }
-        if name.len() < MIN_ACCOUNT_NAME {
-            return Ok(CreateAccountResult::NameTooShort);
-        }
-        if name.len() > MAX_ACCOUNT_NAME
-            || !name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || ACCOUNT_PUNCTUATION.contains(c))
-        {
-            return Ok(CreateAccountResult::InvalidCharacters);
+        match validate_account_name(&name) {
+            Ok(()) => {}
+            Err(AccountNameError::TooShort) => return Ok(CreateAccountResult::NameTooShort),
+            Err(AccountNameError::TooLong | AccountNameError::Characters) => {
+                return Ok(CreateAccountResult::InvalidCharacters);
+            }
         }
         let id = AccountId::new();
         let credential = self.sealed(id, &hash)?;

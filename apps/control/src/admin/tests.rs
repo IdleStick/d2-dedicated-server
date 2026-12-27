@@ -596,3 +596,248 @@ async fn shutdowns_are_planned_shown_cancelled_and_audited(pool: PgPool) {
         assert!(actions.contains(&action), "{action} missing in {actions:?}");
     }
 }
+
+/// The owner's ladder sorceress, level 88 and through Hell.
+const SORCERESS: &str = include_str!("../../../../crates/save/src/vectors/ladder-sorceress.hex");
+const SORCERESS_NAME: &str = "BudSorcColdMB";
+const SORCERESS_EXPERIENCE: u64 = 1_361_512_946;
+const IMPORT_ACCOUNT: &str = "/api/import/accounts";
+const IMPORT_CHARACTER: &str = "/api/import/characters";
+/// Twenty bytes, 0 to 19, as 40 hex digits: any hash is stored as given.
+const SECRET_HASH: &str = "000102030405060708090a0b0c0d0e0f10111213";
+
+fn sorceress() -> Vec<u8> {
+    let digits: Vec<u8> = SORCERESS
+        .chars()
+        .filter_map(|c| c.to_digit(16))
+        .map(|digit| digit as u8)
+        .collect();
+    digits
+        .chunks(2)
+        .map(|pair| pair[0] << 4 | pair[1])
+        .collect()
+}
+
+fn encoded(save: &[u8]) -> String {
+    use base64::Engine as _;
+    base64::prelude::BASE64_STANDARD.encode(save)
+}
+
+fn import_character(account: &str, save: &[u8]) -> Value {
+    json!({ "account": account, "save": encoded(save) })
+}
+
+fn invalid(code: &str, field: &str) -> (StatusCode, Value) {
+    (
+        StatusCode::BAD_REQUEST,
+        json!({ "error": code, "field": field }),
+    )
+}
+
+#[sqlx::test(migrations = "../../crates/persistence/migrations")]
+#[ignore = "requires PostgreSQL via DATABASE_URL, see docs/DEVELOPMENT.md"]
+async fn an_account_is_imported_with_the_hash_it_will_log_in_with(pool: PgPool) {
+    use realm_credentials::CredentialKey;
+    use realm_persistence::AccountRepository as _;
+
+    let realm = Realm::start(pool).await;
+    let pages = pages(realm.control.clone()).await;
+    let body = json!({ "name": "Old.Friend", "password_hash": SECRET_HASH });
+    let (status, answer) = pages.post(IMPORT_ACCOUNT, body.clone()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(answer["name"], "Old.Friend");
+
+    let account = realm
+        .store
+        .find_account("old.friend")
+        .await
+        .unwrap()
+        .unwrap();
+    let key_file = pages
+        .context
+        .config
+        .credential_key_path(pages.context.state_dir());
+    let opened = CredentialKey::load(&key_file)
+        .unwrap()
+        .open(
+            account.id,
+            &account.credential.scheme,
+            &account.credential.bytes,
+        )
+        .unwrap();
+    assert_eq!(opened[..], (0..20).collect::<Vec<u8>>()[..]);
+
+    let (status, found) = pages.get("/api/accounts/by-name/OLD.friend").await;
+    assert_eq!(
+        (status, &found["name"]),
+        (StatusCode::OK, &json!("Old.Friend"))
+    );
+    assert_eq!(
+        pages.get("/api/accounts/by-name/nobody").await,
+        error(StatusCode::NOT_FOUND, "not_found")
+    );
+
+    // The name is taken whatever its case, and nothing is stored twice.
+    let again = json!({ "name": "OLD.FRIEND", "password_hash": SECRET_HASH });
+    assert_eq!(
+        pages.post(IMPORT_ACCOUNT, again).await,
+        error(StatusCode::CONFLICT, "account_exists")
+    );
+    for (name, hash, field) in [
+        ("x", SECRET_HASH, "name"),
+        ("has space", SECRET_HASH, "name"),
+        ("Ok.Name", &SECRET_HASH[1..], "password_hash"),
+        ("Ok.Name", &SECRET_HASH.replace('0', "g"), "password_hash"),
+    ] {
+        let refused = pages
+            .post(
+                IMPORT_ACCOUNT,
+                json!({ "name": name, "password_hash": hash }),
+            )
+            .await;
+        assert_eq!(refused, invalid("invalid_request", field), "{name} {hash}");
+    }
+
+    // What was done and to whom, never the hash.
+    let (_, audit) = pages.get("/api/audit").await;
+    let entry = &audit["items"][0];
+    assert_eq!(entry["action"], "import_account");
+    assert_eq!(entry["target_name"], "Old.Friend");
+    assert!(!audit.to_string().contains(SECRET_HASH));
+}
+
+#[sqlx::test(migrations = "../../crates/persistence/migrations")]
+#[ignore = "requires PostgreSQL via DATABASE_URL, see docs/DEVELOPMENT.md"]
+async fn a_character_is_imported_whole_and_shown_without_its_save(pool: PgPool) {
+    use realm_persistence::{CharacterRepository as _, CharacterSaveRepository as _};
+
+    let realm = Realm::start(pool).await;
+    let pages = pages(realm.control.clone()).await;
+    pages
+        .post(
+            IMPORT_ACCOUNT,
+            json!({ "name": "Owner", "password_hash": SECRET_HASH }),
+        )
+        .await;
+    let save = sorceress();
+    let (status, answer) = pages
+        .post(IMPORT_CHARACTER, import_character("owner", &save))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        (&answer["name"], &answer["level"]),
+        (&json!(SORCERESS_NAME), &json!(88))
+    );
+
+    let (_, details) = pages
+        .get(&format!(
+            "/api/characters/{}",
+            answer["id"].as_str().unwrap()
+        ))
+        .await;
+    assert_eq!(details["level"], 88);
+    assert_eq!(details["class"], 1);
+    assert_eq!(details["progression"], 15);
+    assert_eq!(details["highest_difficulty"], "hell");
+    assert_eq!(details["experience"], SORCERESS_EXPERIENCE);
+    assert_eq!(
+        details["modes"],
+        json!({ "edition": "expansion", "progression": "ladder", "character_mode": "softcore" })
+    );
+    assert!(details["last_saved_at"].is_string());
+    assert_eq!(details["saves"][0]["size"], save.len());
+    assert!(!details.to_string().contains("payload"));
+
+    // The file is stored as it came, with no lease.
+    let id = realm_domain::CharacterId::from(
+        answer["id"]
+            .as_str()
+            .unwrap()
+            .parse::<uuid::Uuid>()
+            .unwrap(),
+    );
+    let stored = realm.store.latest_save(id).await.unwrap().unwrap();
+    assert_eq!((stored.version, stored.save.bytes), (1, save.clone()));
+    assert_eq!(
+        realm
+            .store
+            .find_character(id)
+            .await
+            .unwrap()
+            .unwrap()
+            .save_version,
+        1
+    );
+
+    assert_eq!(
+        pages
+            .post(IMPORT_CHARACTER, import_character("OWNER", &save))
+            .await,
+        error(StatusCode::CONFLICT, "name_taken")
+    );
+    assert_eq!(
+        pages
+            .post(IMPORT_CHARACTER, import_character("nobody", &save))
+            .await,
+        error(StatusCode::NOT_FOUND, "not_found")
+    );
+    let (_, audit) = pages.get("/api/audit").await;
+    assert_eq!(audit["items"][0]["action"], "import_character");
+    assert_eq!(audit["items"][0]["target_name"], SORCERESS_NAME);
+}
+
+#[sqlx::test(migrations = "../../crates/persistence/migrations")]
+#[ignore = "requires PostgreSQL via DATABASE_URL, see docs/DEVELOPMENT.md"]
+async fn a_damaged_or_foreign_save_is_refused_and_the_account_limit_holds(pool: PgPool) {
+    let realm = Realm::start(pool).await;
+    let pages = pages(realm.control.clone()).await;
+    pages
+        .post(
+            IMPORT_ACCOUNT,
+            json!({ "name": "Owner", "password_hash": SECRET_HASH }),
+        )
+        .await;
+    let good = sorceress();
+    let mut flipped = good.clone();
+    flipped[0x300] ^= 1;
+    let mut older = good.clone();
+    older[0x04] = 0x5F;
+    let mut foreign = good.clone();
+    foreign[0] = 0;
+    for (save, field) in [
+        (flipped, "checksum"),
+        (older, "version"),
+        (foreign, "signature"),
+        (good[..good.len() - 1].to_vec(), "size"),
+        (good[..100].to_vec(), "size"),
+    ] {
+        assert_eq!(
+            pages
+                .post(IMPORT_CHARACTER, import_character("Owner", &save))
+                .await,
+            invalid("invalid_save", field),
+            "{field}"
+        );
+    }
+    let not_base64 = json!({ "account": "Owner", "save": "not base64!" });
+    assert_eq!(
+        pages.post(IMPORT_CHARACTER, not_base64).await,
+        invalid("invalid_request", "save")
+    );
+
+    let limit = pages.context.config.realm.max_characters_per_account.get();
+    for at in 0..limit {
+        let name = format!("Hero{}", char::from(b'a' + at as u8));
+        let save = realm_save::new_character(&name, 0, false, true, false).unwrap();
+        let (status, _) = pages
+            .post(IMPORT_CHARACTER, import_character("Owner", &save))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{name}");
+    }
+    assert_eq!(
+        pages
+            .post(IMPORT_CHARACTER, import_character("Owner", &good))
+            .await,
+        error(StatusCode::CONFLICT, "too_many_characters")
+    );
+}

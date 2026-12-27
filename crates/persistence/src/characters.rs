@@ -5,8 +5,11 @@ use realm_engine_api::{CharacterSave, SaveReason};
 use sqlx::{PgConnection, Row, postgres::PgRow};
 use uuid::Uuid;
 
+use crate::admin::insert_audit;
 use crate::saves::{FIRST_SAVE_VERSION, append_save, fence_idle_character, insert_save};
-use crate::{FencingToken, PersistenceError, PgStore, SaveCommit, modes_from, parse_column};
+use crate::{
+    FencingToken, NewAuditEntry, PersistenceError, PgStore, SaveCommit, modes_from, parse_column,
+};
 
 /// Length of the portrait bytes a save header carries.
 pub const APPEARANCE_LEN: usize = 32;
@@ -23,6 +26,20 @@ pub struct CharacterSummary {
     pub experience: u32,
     /// Acts completed over all difficulties, which gives the title.
     pub title_progression: u8,
+}
+
+impl CharacterSummary {
+    /// What a save header says; `experience` comes from the stats behind it.
+    pub fn from_header(header: &realm_save::Summary, experience: u32) -> Self {
+        Self {
+            level: header.level,
+            highest_difficulty: header.status.highest_difficulty(),
+            dead: header.status.dead(),
+            appearance: header.appearance,
+            experience,
+            title_progression: header.status.progression(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -147,54 +164,8 @@ impl CharacterRepository for PgStore {
         first_save: &CharacterSave,
         max_per_account: u32,
     ) -> Result<(), PersistenceError> {
-        let account = Uuid::from(character.account_id);
         let mut tx = self.pool.begin().await?;
-
-        check_room(&mut tx, account, max_per_account).await?;
-        if character.modes.progression == Progression::Ladder {
-            // Waits for a reset that is committing, which then leaves no row to find.
-            sqlx::query(
-                "SELECT 1 FROM ladder_seasons \
-                 WHERE ended_at IS NULL AND closed_at IS NULL FOR SHARE",
-            )
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or(PersistenceError::LadderClosed)?;
-        }
-
-        let summary = &character.summary;
-        sqlx::query(
-            "INSERT INTO characters (id, account_id, name, name_key, class, level, edition, \
-             progression, character_mode, highest_difficulty, dead, appearance, save_version, \
-             experience, title_progression) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
-        )
-        .bind(Uuid::from(character.id))
-        .bind(account)
-        .bind(&character.name)
-        .bind(&character.name_key)
-        .bind(i16::from(character.class))
-        .bind(i16::from(summary.level))
-        .bind(character.modes.edition.as_str())
-        .bind(character.modes.progression.as_str())
-        .bind(character.modes.character_mode.as_str())
-        .bind(summary.highest_difficulty.as_str())
-        .bind(summary.dead)
-        .bind(&summary.appearance[..])
-        .bind(FIRST_SAVE_VERSION)
-        .bind(i64::from(summary.experience))
-        .bind(i16::from(summary.title_progression))
-        .execute(&mut *tx)
-        .await?;
-        insert_save(
-            &mut tx,
-            character.id,
-            FIRST_SAVE_VERSION,
-            NO_LEASE_TOKEN,
-            first_save,
-            SaveReason::Checkpoint,
-        )
-        .await?;
+        insert_character(&mut tx, character, first_save, max_per_account).await?;
         tx.commit().await?;
         Ok(())
     }
@@ -275,6 +246,63 @@ impl CharacterRepository for PgStore {
     }
 }
 
+/// Stores the character and its first save in the caller's transaction.
+async fn insert_character(
+    connection: &mut PgConnection,
+    character: &NewCharacter,
+    first_save: &CharacterSave,
+    max_per_account: u32,
+) -> Result<(), PersistenceError> {
+    let account = Uuid::from(character.account_id);
+
+    check_room(connection, account, max_per_account).await?;
+    if character.modes.progression == Progression::Ladder {
+        // Waits for a reset that is committing, which then leaves no row to find.
+        sqlx::query(
+            "SELECT 1 FROM ladder_seasons \
+                 WHERE ended_at IS NULL AND closed_at IS NULL FOR SHARE",
+        )
+        .fetch_optional(&mut *connection)
+        .await?
+        .ok_or(PersistenceError::LadderClosed)?;
+    }
+
+    let summary = &character.summary;
+    sqlx::query(
+        "INSERT INTO characters (id, account_id, name, name_key, class, level, edition, \
+             progression, character_mode, highest_difficulty, dead, appearance, save_version, \
+             experience, title_progression) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+    )
+    .bind(Uuid::from(character.id))
+    .bind(account)
+    .bind(&character.name)
+    .bind(&character.name_key)
+    .bind(i16::from(character.class))
+    .bind(i16::from(summary.level))
+    .bind(character.modes.edition.as_str())
+    .bind(character.modes.progression.as_str())
+    .bind(character.modes.character_mode.as_str())
+    .bind(summary.highest_difficulty.as_str())
+    .bind(summary.dead)
+    .bind(&summary.appearance[..])
+    .bind(FIRST_SAVE_VERSION)
+    .bind(i64::from(summary.experience))
+    .bind(i16::from(summary.title_progression))
+    .execute(&mut *connection)
+    .await?;
+    insert_save(
+        connection,
+        character.id,
+        FIRST_SAVE_VERSION,
+        NO_LEASE_TOKEN,
+        first_save,
+        SaveReason::Checkpoint,
+    )
+    .await?;
+    Ok(())
+}
+
 /// Refuses once the account holds `max` characters. The account's row lock serializes all who add
 /// one, so that concurrent ones cannot pass the cap.
 pub(crate) async fn check_room(
@@ -329,4 +357,21 @@ pub(crate) async fn remove_locked(
         .execute(&mut *connection)
         .await?;
     Ok(())
+}
+
+impl PgStore {
+    /// [`CharacterRepository::create_character`] with its audit entry in the same transaction.
+    pub async fn create_character_audited(
+        &self,
+        character: &NewCharacter,
+        first_save: &CharacterSave,
+        max_per_account: u32,
+        audit: &NewAuditEntry,
+    ) -> Result<(), PersistenceError> {
+        let mut tx = self.pool.begin().await?;
+        insert_character(&mut tx, character, first_save, max_per_account).await?;
+        insert_audit(&mut tx, audit).await?;
+        tx.commit().await?;
+        Ok(())
+    }
 }

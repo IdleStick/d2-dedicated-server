@@ -2,6 +2,7 @@
 
 mod backups;
 mod change;
+mod import;
 mod join_file;
 mod ladder;
 mod pages;
@@ -108,6 +109,7 @@ fn router(admin: Arc<Admin>) -> Router {
         .route("/api/games", get(read::games))
         .route("/api/accounts", get(read::accounts))
         .route("/api/accounts/{id}", get(read::account))
+        .route("/api/accounts/by-name/{name}", get(read::account_by_name))
         .route("/api/characters", get(read::characters))
         .route("/api/characters/{id}", get(read::character))
         .route("/api/bans", get(read::bans).post(change::ban))
@@ -127,6 +129,8 @@ fn router(admin: Arc<Admin>) -> Router {
         )
         .route("/api/characters/{id}/restore", post(change::restore))
         .route("/api/servers/{gsid}/name", post(change::rename_server))
+        .route("/api/import/accounts", post(import::account))
+        .route("/api/import/characters", post(import::character))
         .route("/api/join-file", get(join_file::download))
         .route("/api/settings", get(settings::read).put(settings::write))
         .route(
@@ -200,6 +204,8 @@ fn from_this_computer(headers: &HeaderMap) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Failure {
     Invalid(Option<&'static str>),
+    /// An imported save that fails the named check.
+    InvalidSave(&'static str),
     NotAllowed,
     NotFound,
     Conflict(&'static str),
@@ -230,13 +236,14 @@ impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         let (status, code) = match self {
             Self::Invalid(_) => (StatusCode::BAD_REQUEST, "invalid_request"),
+            Self::InvalidSave(_) => (StatusCode::BAD_REQUEST, "invalid_save"),
             Self::NotAllowed => (StatusCode::FORBIDDEN, "not_allowed"),
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found"),
             Self::Conflict(code) => (StatusCode::CONFLICT, code),
             Self::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "unavailable"),
         };
         let mut body = json!({ "error": code });
-        if let Self::Invalid(Some(field)) = self {
+        if let Self::Invalid(Some(field)) | Self::InvalidSave(field) = self {
             body["field"] = field.into();
         }
         (status, Json(body)).into_response()

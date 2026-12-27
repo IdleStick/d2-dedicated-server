@@ -1,4 +1,4 @@
-use realm_domain::Difficulty;
+use realm_domain::{CharacterMode, Difficulty, Edition, ModeCombination, Progression};
 
 use super::*;
 use crate::header::checksum;
@@ -227,4 +227,116 @@ fn hostile_stats_are_refused() {
         Err(StatsError::UnknownStat(200))
     );
     assert_eq!(experience(&[0; HEADER_LEN - 1]), Err(StatsError::Truncated));
+}
+
+/// A ladder Expansion sorceress of the owner, played through Hell.
+const LADDER_SORCERESS: &str = include_str!("vectors/ladder-sorceress.hex");
+const SORCERESS: u8 = 1;
+const EXPERIENCE: u32 = 1_361_512_946;
+const STATUS_AT: usize = 0x24;
+
+#[test]
+fn reads_a_character_played_through_hell() {
+    let save = bytes(LADDER_SORCERESS);
+    let header = inspect(&save).unwrap();
+    assert_eq!(
+        (
+            header.name.as_str(),
+            header.class,
+            header.level,
+            header.size
+        ),
+        ("BudSorcColdMB", SORCERESS, 88, 2208)
+    );
+    assert_eq!(header.status.progression(), 15);
+    assert_eq!(header.status.highest_difficulty(), Difficulty::Hell);
+    assert_eq!(experience(&save), Ok(EXPERIENCE));
+    assert_eq!(
+        header.status.modes(),
+        ModeCombination {
+            edition: Edition::Expansion,
+            progression: Progression::Ladder,
+            character_mode: CharacterMode::Softcore,
+        }
+    );
+}
+
+#[test]
+fn the_modes_follow_the_status_bits() {
+    let mut save = bytes(LADDER_SORCERESS);
+    for (status, expected) in [
+        (
+            0x00,
+            (
+                Edition::Classic,
+                Progression::NonLadder,
+                CharacterMode::Softcore,
+            ),
+        ),
+        (
+            0x04,
+            (
+                Edition::Classic,
+                Progression::NonLadder,
+                CharacterMode::Hardcore,
+            ),
+        ),
+        (
+            0x20,
+            (
+                Edition::Expansion,
+                Progression::NonLadder,
+                CharacterMode::Softcore,
+            ),
+        ),
+        (
+            0x64,
+            (
+                Edition::Expansion,
+                Progression::Ladder,
+                CharacterMode::Hardcore,
+            ),
+        ),
+    ] {
+        save[STATUS_AT] = status;
+        reseal(&mut save);
+        let modes = inspect(&save).unwrap().status.modes();
+        assert_eq!(
+            (modes.edition, modes.progression, modes.character_mode),
+            expected,
+            "{status:#x}"
+        );
+    }
+}
+
+#[test]
+fn a_wrong_checksum_or_version_or_cut_is_refused() {
+    let good = bytes(LADDER_SORCERESS);
+    let mut damaged = good.clone();
+    damaged[0x300] ^= 1;
+    assert_eq!(inspect(&damaged), Err(SaveError::BadChecksum));
+    let mut older = good.clone();
+    older[0x04] = 0x5F;
+    reseal(&mut older);
+    assert_eq!(inspect(&older), Err(SaveError::UnsupportedVersion(0x5F)));
+    assert_eq!(
+        inspect(&good[..good.len() - 1]),
+        Err(SaveError::SizeMismatch {
+            declared: 2208,
+            actual: 2207
+        })
+    );
+    assert_eq!(inspect(&good[..100]), Err(SaveError::TooShort(100)));
+}
+
+#[test]
+fn a_classic_character_cannot_have_an_expansion_class() {
+    let mut save = bytes(LADDER_SORCERESS);
+    save[STATUS_AT] = 0x40;
+    save[0x28] = 5;
+    reseal(&mut save);
+    assert_eq!(inspect(&save), Err(SaveError::BadClass(5)));
+    save[STATUS_AT] = 0x60;
+    reseal(&mut save);
+    assert!(inspect(&save).is_ok());
 }

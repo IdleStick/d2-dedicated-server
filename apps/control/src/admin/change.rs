@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, State};
-use realm_credentials::{CredentialKey, SCHEME};
+use realm_credentials::{CredentialKey, HASH_LEN, SCHEME};
 use realm_domain::{AccountId, CharacterId, Gsid};
 use realm_persistence::{AuditRepository, BanTarget, CharacterRepository, Credential, NewBan};
 use serde::Deserialize;
@@ -181,6 +181,23 @@ pub(super) async fn lift_ban(
     Ok(done())
 }
 
+/// The credential of an account with that password hash, sealed as the realm seals it.
+pub(super) fn sealed_credential(
+    admin: &Admin,
+    id: AccountId,
+    hash: &[u8; HASH_LEN],
+) -> Result<Credential, Failure> {
+    let key_file = admin
+        .context
+        .config
+        .credential_key_path(admin.context.state_dir());
+    let key = CredentialKey::load_or_create(&key_file).map_err(Failure::unavailable)?;
+    Ok(Credential {
+        scheme: SCHEME.to_owned(),
+        bytes: key.seal(id, hash).map_err(Failure::unavailable)?,
+    })
+}
+
 #[derive(Deserialize)]
 pub(super) struct NewPassword {
     password: String,
@@ -201,16 +218,8 @@ pub(super) async fn set_password(
         return Err(Failure::Invalid(Some("password")));
     }
     let name = account_name(&admin, id).await?;
-    let key_file = admin
-        .context
-        .config
-        .credential_key_path(admin.context.state_dir());
-    let key = CredentialKey::load_or_create(&key_file).map_err(Failure::unavailable)?;
     let hash = realm_bnet::auth::password_hash(password);
-    let credential = Credential {
-        scheme: SCHEME.to_owned(),
-        bytes: key.seal(id, &hash.0).map_err(Failure::unavailable)?,
-    };
+    let credential = sealed_credential(&admin, id, &hash.0)?;
     let audit = audit_entry("set_password", "account", id, Some(&name), Some(reason));
     admin
         .control

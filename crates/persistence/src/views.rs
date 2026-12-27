@@ -153,6 +153,10 @@ impl PgStore {
         let row = sqlx::query(
             "SELECT (body || jsonb_build_object( \
              'created_at', rfc3339(created_at), 'updated_at', rfc3339(updated_at), \
+             'experience', (SELECT ch.experience FROM characters ch WHERE ch.id = $1), \
+             'progression', (SELECT ch.title_progression FROM characters ch WHERE ch.id = $1), \
+             'last_saved_at', (SELECT rfc3339(max(s.created_at)) FROM character_saves s \
+             WHERE s.character_id = $1), \
              'bans', (SELECT coalesce(jsonb_agg(b.body ORDER BY b.id DESC), '[]') \
              FROM admin_bans b WHERE b.character_id = $1), \
              'saves', (SELECT coalesce(jsonb_agg(jsonb_build_object('version', s.version, \

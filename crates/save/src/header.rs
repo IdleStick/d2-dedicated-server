@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use realm_domain::Difficulty;
+use realm_domain::{CharacterMode, Difficulty, Edition, ModeCombination, Progression};
 
 /// A character that never entered a game is exactly this long.
 pub const HEADER_LEN: usize = 0x14F;
@@ -177,6 +177,27 @@ impl Status {
         ((self.0 >> PROGRESSION_SHIFT) & PROGRESSION_MASK) as u8
     }
 
+    /// The modes the header says the character plays in.
+    pub fn modes(self) -> ModeCombination {
+        ModeCombination {
+            edition: if self.expansion() {
+                Edition::Expansion
+            } else {
+                Edition::Classic
+            },
+            progression: if self.ladder() {
+                Progression::Ladder
+            } else {
+                Progression::NonLadder
+            },
+            character_mode: if self.hardcore() {
+                CharacterMode::Hardcore
+            } else {
+                CharacterMode::Softcore
+            },
+        }
+    }
+
     /// A hardcore character that died cannot be played again.
     pub fn dead(self) -> bool {
         self.hardcore() && self.died()
@@ -261,7 +282,8 @@ pub fn inspect(save: &[u8]) -> Result<Summary, SaveError> {
     let name = std::str::from_utf8(&field[..end]).map_err(|_| SaveError::BadName)?;
     validate_name(name).map_err(|_| SaveError::BadName)?;
     let class = header[CLASS_AT];
-    if class > HIGHEST_CLASS {
+    let expansion = header[STATUS_AT] & (STATUS_EXPANSION as u8) != 0;
+    if class > HIGHEST_CLASS || (class >= FIRST_EXPANSION_CLASS && !expansion) {
         return Err(SaveError::BadClass(class));
     }
     let level = header[LEVEL_AT];

@@ -28,6 +28,7 @@ Do not forward or proxy the admin port to a network.
 | `GET /api/games` | `Game[]` |
 | `GET /api/accounts?search=&after=&limit=` | page of `Account` |
 | `GET /api/accounts/{id}` | `AccountDetails` |
+| `GET /api/accounts/by-name/{name}` | `AccountDetails` of the account with exactly that name, regardless of case. 404 `not_found` |
 | `GET /api/characters?search=&after=&limit=` | page of `Character` |
 | `GET /api/characters/{id}` | `CharacterDetails` |
 | `GET /api/bans?active=true&after=&limit=` | page of `Ban` |
@@ -63,7 +64,11 @@ AccountDetails = Account & { cd_keys: number,   // CD keys it logged in with tha
                              character_list: Character[], bans: Ban[] }
 Character = { id, name, account_id, account_name, class: number, level: number, modes: Modes, highest_difficulty: Difficulty,
               dead: boolean, in_game: string | null, banned: boolean }
-CharacterDetails = Character & { created_at, updated_at, bans: Ban[], saves: { version: number, created_at, reason: string, size: number }[] }
+CharacterDetails = Character & { created_at, updated_at,
+                                 experience: number,          // 0 when it could not be read from the save
+                                 progression: number,         // header byte 0x25: acts completed over all difficulties, 0 to 15 in Expansion
+                                 last_saved_at: string | null, // when the newest save was stored
+                                 bans: Ban[], saves: { version: number, created_at, reason: string, size: number }[] }
 Ban = { id, target: { kind: 'account' | 'character', id, name } | { kind: 'ip', network }, reason, created_at,
         expires_at: string | null, lifted_at: string | null,
         cd_keys: number }   // CD keys banned along with it, for as long as it is in force
@@ -86,9 +91,14 @@ Class numbers are the game's: 0 Amazon, 1 Sorceress, 2 Necromancer, 3 Paladin, 4
 | `POST /api/accounts/{id}/password` `{password, reason}` | Sets a new game password |
 | `POST /api/accounts/{id}/chat-moderator` `{moderator: bool}` | The account moderates every chat channel, or no longer does. Reaches somebody online within a few seconds |
 | `POST /api/characters/{id}/restore` `{version, reason}` | Writes that save again as the newest one. 409 `character_in_use` while in a game |
+| `POST /api/import/accounts` `{name, password_hash}` | Creates an account as a player's own sign-up would. `name` follows the realm's rules (2 to 15 letters, digits and `-_.[]`; 400 with field `name`). `password_hash` is 40 hex digits: Battle.net's X-SHA-1 of the lowercased password, which is what the realm stores for a player who typed that password (it is **not** standard SHA-1; PvPGN keeps the same value as `pass_hash`). It is sealed with the credential key like any other and never logged or audited (400 with field `password_hash`). `{id, name}`. 409 `account_exists` (compared regardless of case). Audit action `import_account`, with the name |
+| `POST /api/import/characters` `{account, save}` | Adds a character to the account named `account` (404 `not_found`). `save` is the base64 of a 1.14d `.d2s` file, at most 64 KB. It is checked as the realm checks every save it reads: size (and that it equals the length in the header), signature, version 0x60 (1.10 and later, as the realm writes it), checksum, character name, class (Druid and Assassin only with the Expansion bit), level 1 to 99. A failure is 400 `invalid_save` with the `field` that failed: `size`, `signature`, `version`, `checksum`, `name`, `class`, `level`; a body that is not base64 is 400 `invalid_request`, field `save`. Name, class, level, Classic or Expansion, ladder, hardcore, died, title progression and the portrait are read from the header, the experience from the stats section. The file is stored byte for byte as the character's first save (version 1, no lease); the engine reads it when the character first enters a game. `{id, name, class, level}`. 409 `name_taken` (all accounts, regardless of case), `too_many_characters` (`max_characters_per_account`), `ladder_closed` (a ladder character while a season is being reset). Audit action `import_character`, with the character name and the account |
 | `POST /api/servers/{gsid}/name` `{name}` | Renames a logical server |
 | `POST /api/shutdown` `{gsid?, action, when?, at?}` | Plans a restart or stop of all of Sanctuary, or with `gsid` of one logical server; see below. `action`: `restart`, `stop`, for all of Sanctuary only `update` (see Updates below), or for a stopped server `start` (at once, no `when`). 400 with field `at` or `when`; 409 `shutdown_planned` (a server while all of Sanctuary is planned), `shutdown_underway`, `server_stopped`. 409 `no_update_ready` (an `update` without a checked download). Audit actions `update`, `restart`, `stop`, `restart_server`, `stop_server`, `start_server`, and `server_stopped` when a server's stop takes effect |
 | `DELETE /api/shutdown` `{gsid?}` | Cancels that plan and tells the players. 404 when there is none. Audit action `cancel_shutdown` or `cancel_shutdown_server` |
+
+### What an import does not check
+Only the header and the experience are read; the rest of the file (quests, waypoints, NPC introductions, skills, items, mercenary, golem) is **not** parsed or rewritten, so nothing in it is dropped or changed, and nothing in it is verified either. Whatever the engine makes of an item or a section it does not like is decided when the character enters a game. If the stats section does not read as expected, the character is still imported and its experience is stored as 0 (the log says so); only the ladder uses it. The ladder bit of the file decides ladder or non-ladder, so a ladder save needs an open season. The checksum only detects damage and does not prove a file came from the game.
 
 ### Planned restarts and stops
 `when` is `now` (every game concerned is ended and saved), `at` (a time `at`, RFC 3339, from 1 minute to 7 days ahead; no new

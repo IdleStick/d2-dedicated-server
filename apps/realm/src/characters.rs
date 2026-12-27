@@ -8,9 +8,7 @@ use realm_bnet::bncs::PRODUCT_D2XP;
 use realm_bnet::mcp::{CharCreateResult, CharDeleteResult, CharLogonResult, CharacterEntry};
 use realm_bnet::statstring::{self, APPEARANCE_LEN, NO_APPEARANCE};
 use realm_config::MAX_LISTED_CHARACTERS;
-use realm_domain::{
-    AccountId, CharacterId, CharacterMode, Difficulty, Edition, ModeCombination, Progression,
-};
+use realm_domain::{AccountId, CharacterId, CharacterMode, Edition, ModeCombination, Progression};
 use realm_engine_api::{CharacterSave, SaveFormat};
 use realm_persistence::{Character, CharacterSummary, Conflict, NewCharacter, PersistenceError};
 use realm_save::{inspect, new_character, to_expansion};
@@ -18,8 +16,6 @@ use realm_save::{inspect, new_character, to_expansion};
 use crate::Store;
 use crate::registry::Selected;
 
-/// The layout of the saves the realm creates.
-pub(crate) const SAVE_FORMAT: &str = "d2s";
 /// Where the colours start in the portrait bytes of a save, after the graphics.
 const COLORS_AT: usize = 16;
 /// "Unable to delete", shown for every failure but an unknown character.
@@ -227,17 +223,10 @@ pub(crate) async fn create<S: Store>(
         name_key: name.to_ascii_lowercase(),
         class,
         modes,
-        summary: CharacterSummary {
-            level: summary.level,
-            highest_difficulty: Difficulty::Normal,
-            dead: false,
-            appearance: summary.appearance,
-            experience: 0,
-            title_progression: summary.status.progression(),
-        },
+        summary: CharacterSummary::from_header(&summary, 0),
     };
     let first_save = CharacterSave {
-        format: SaveFormat(SAVE_FORMAT.to_owned()),
+        format: SaveFormat(SaveFormat::D2S.to_owned()),
         bytes,
     };
     match store.create_character(&character, &first_save, limit).await {

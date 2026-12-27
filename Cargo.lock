@@ -406,9 +406,10 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "control"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "realm-backup",
  "realm-bnet",
  "realm-config",
@@ -867,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "events"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-config",
  "realm-domain",
@@ -1082,7 +1083,7 @@ dependencies = [
 
 [[package]]
 name = "game-worker"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -1679,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "ingress"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-bnet",
  "realm-domain",
@@ -2726,7 +2727,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "realm"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "axum",
  "getrandom 0.4.4",
@@ -2751,7 +2752,7 @@ dependencies = [
 
 [[package]]
 name = "realm-backup"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chrono",
  "realm-config",
@@ -2771,7 +2772,7 @@ dependencies = [
 
 [[package]]
 name = "realm-bnet"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "sha1",
@@ -2780,7 +2781,7 @@ dependencies = [
 
 [[package]]
 name = "realm-config"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "figment",
  "realm-bnet",
@@ -2794,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "realm-credentials"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "chacha20poly1305",
  "getrandom 0.4.4",
@@ -2809,7 +2810,7 @@ dependencies = [
 
 [[package]]
 name = "realm-domain"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2821,7 +2822,7 @@ dependencies = [
 
 [[package]]
 name = "realm-engine-api"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-domain",
  "serde",
@@ -2829,7 +2830,7 @@ dependencies = [
 
 [[package]]
 name = "realm-internal-api"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.23.1",
  "realm-domain",
@@ -2843,7 +2844,7 @@ dependencies = [
 
 [[package]]
 name = "realm-managed-postgres"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "getrandom 0.4.4",
  "realm-platform",
@@ -2856,7 +2857,7 @@ dependencies = [
 
 [[package]]
 name = "realm-persistence"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-domain",
  "realm-engine-api",
@@ -2872,7 +2873,7 @@ dependencies = [
 
 [[package]]
 name = "realm-platform"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "sysinfo",
  "thiserror 2.0.24",
@@ -2884,7 +2885,7 @@ dependencies = [
 
 [[package]]
 name = "realm-save"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-domain",
  "thiserror 2.0.24",
@@ -2892,7 +2893,7 @@ dependencies = [
 
 [[package]]
 name = "realm-scripted-client"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.23.1",
  "getrandom 0.4.4",
@@ -2903,7 +2904,7 @@ dependencies = [
 
 [[package]]
 name = "realm-service"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "axum",
  "realm-backup",
@@ -2925,14 +2926,14 @@ dependencies = [
 
 [[package]]
 name = "realm-service-entry"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "windows-service",
 ]
 
 [[package]]
 name = "realm-tickets"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "getrandom 0.4.4",
  "thiserror 2.0.24",
@@ -2941,7 +2942,7 @@ dependencies = [
 
 [[package]]
 name = "realm-update"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "ed25519-dalek",
  "semver",
@@ -3190,7 +3191,7 @@ dependencies = [
 
 [[package]]
 name = "sanctuary-server"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "control",
  "events",
@@ -3221,7 +3222,7 @@ dependencies = [
 
 [[package]]
 name = "sanctuary-updater"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-config",
  "realm-platform",
@@ -3239,7 +3240,7 @@ dependencies = [
 
 [[package]]
 name = "sanctuary-window"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "realm-config",
  "realm-platform",
@@ -3459,7 +3460,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sign-release"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "getrandom 0.4.4",
  "realm-platform",

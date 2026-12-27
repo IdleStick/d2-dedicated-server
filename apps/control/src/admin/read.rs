@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use realm_domain::{AccountId, CharacterId, Difficulty, GameId, Gsid, ModeCombination};
 use realm_internal_api::ShutdownAction;
-use realm_persistence::Page;
+use realm_persistence::{AccountRepository, Page};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -121,11 +121,28 @@ pub(super) async fn account(
     State(admin): State<Arc<Admin>>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, Failure> {
-    let found = admin.control.store.account_details(path_id(&id)?).await?;
+    account_details(&admin, path_id(&id)?).await
+}
+
+/// The account of exactly that name, regardless of case.
+pub(super) async fn account_by_name(
+    State(admin): State<Arc<Admin>>,
+    Path(name): Path<String>,
+) -> Result<Json<Value>, Failure> {
+    let found = admin
+        .control
+        .store
+        .find_account(&name.to_ascii_lowercase())
+        .await?;
+    account_details(&admin, found.ok_or(Failure::NotFound)?.id.into()).await
+}
+
+async fn account_details(admin: &Admin, id: Uuid) -> Result<Json<Value>, Failure> {
+    let found = admin.control.store.account_details(id).await?;
     let mut account = found.ok_or(Failure::NotFound)?;
-    mark_accounts(&admin, [&mut account]);
+    mark_accounts(admin, [&mut account]);
     if let Some(characters) = account["character_list"].as_array_mut() {
-        mark_characters(&admin, characters);
+        mark_characters(admin, characters);
     }
     Ok(Json(account))
 }

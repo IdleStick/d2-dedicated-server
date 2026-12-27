@@ -31,6 +31,8 @@ Usage: realm-load [options]
   --vanish-every <n>   every n-th departure is a vanishing without goodbye (default 0: none)
   --silent <n>         hold n connections that say nothing to each of the two ports
   --silent-spread      give every silent connection an address of its own
+  --existing <account> <character> <password> <class>
+                       one player with an account and character that exist already (an import; class is the client's number, 0 to 6), instead of --players made up ones
 
 Every game holds --players / --games players. Exit code 1 if anything unexpected happened.";
 
@@ -52,6 +54,8 @@ struct Options {
     vanish_every: u64,
     silent: usize,
     silent_spread: bool,
+    /// Account, character, password and class of a player that exists already.
+    existing: Option<[String; 4]>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -77,12 +81,17 @@ fn parse() -> Result<Option<Options>, SetupError> {
         vanish_every: 0,
         silent: 0,
         silent_spread: false,
+        existing: None,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--help" | "-h" => return Ok(None),
             "--silent-spread" => options.silent_spread = true,
+            "--existing" => {
+                let mut part = || args.next().ok_or_else(|| SetupError::Argument(arg.clone()));
+                options.existing = Some([part()?, part()?, part()?, part()?]);
+            }
             name => {
                 let wrong = || SetupError::Argument(name.to_owned());
                 let value = args.next().ok_or_else(wrong)?;
@@ -144,7 +153,10 @@ async fn run() -> Result<bool, SetupError> {
         return Ok(true);
     };
     let tag = letters(TAG_LENGTH)?;
-    let password = letters(PASSWORD_LENGTH)?;
+    let password = match &options.existing {
+        Some([_, _, password, _]) => password.clone(),
+        None => letters(PASSWORD_LENGTH)?,
+    };
     let report = Arc::new(Report::new());
     let target = Arc::new(Target {
         realm: options.realm,
@@ -163,9 +175,17 @@ async fn run() -> Result<bool, SetupError> {
     .await;
 
     let mut groups: Vec<Vec<Player>> = (0..options.games).map(|_| Vec::new()).collect();
-    for index in 0..options.players {
-        let source = local.then(|| address_of(PLAYER_BLOCK, index / options.per_address));
-        groups[index % options.games].push(Player::new(&tag, index, source));
+    if let Some([account, character, _, class]) = &options.existing {
+        let class = class
+            .parse()
+            .map_err(|_| SetupError::Argument(class.clone()))?;
+        let source = local.then(|| address_of(PLAYER_BLOCK, 0));
+        groups[0].push(Player::existing(account, character, class, source));
+    } else {
+        for index in 0..options.players {
+            let source = local.then(|| address_of(PLAYER_BLOCK, index / options.per_address));
+            groups[index % options.games].push(Player::new(&tag, index, source));
+        }
     }
 
     let deadline = Instant::now() + Duration::from_secs(options.seconds);

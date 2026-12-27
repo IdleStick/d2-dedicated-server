@@ -50,6 +50,7 @@ struct Session {
 pub(crate) struct Player {
     account: String,
     character: String,
+    class: u8,
     source: Option<IpAddr>,
     /// Where the account is created from.
     registered: bool,
@@ -101,6 +102,7 @@ impl Player {
         Self {
             account: format!("lt{tag}{index}"),
             character: format!("L{tag}{number}"),
+            class: BARBARIAN,
             source,
             registered: false,
             has_character: false,
@@ -108,6 +110,23 @@ impl Player {
             departures: 0,
             disrupted: None,
             vanished: false,
+        }
+    }
+
+    /// A player whose account and character were made elsewhere.
+    pub(crate) fn existing(
+        account: &str,
+        character: &str,
+        class: u8,
+        source: Option<IpAddr>,
+    ) -> Self {
+        Self {
+            account: account.to_owned(),
+            character: character.to_owned(),
+            class,
+            registered: true,
+            has_character: true,
+            ..Self::new("", 0, source)
         }
     }
 
@@ -375,7 +394,7 @@ impl Player {
         let admission = Admission {
             token,
             hash,
-            class: BARBARIAN,
+            class: self.class,
             character: &self.character,
         };
         let connection = Game::join(self.source, target.game, admission).await?;
