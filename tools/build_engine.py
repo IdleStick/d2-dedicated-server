@@ -127,7 +127,9 @@ def describe_source(server):
         "  loaded. Before, that report was lost and the player could use no portal for the rest of the\n"
         "  game.\n"
         "- As in the original, a skill used on an object or an item (Telekinesis) can follow another cast\n"
-        "  at once. Before, it was dropped until the last cast's animation had ended.\n\n"
+        "  at once. Before, it was dropped until the last cast's animation had ended.\n"
+        "- As in the original, reduced prices on a player's items count when they buy, gamble and repair.\n"
+        "  Before, the client showed the lower price and the full one was taken.\n\n"
         "## Rebuilding\n\n"
         "With Git, Python 3 and Rust installed, run `python rebuild/tools/build_engine.py`. The program\n"
         "appears in `rebuild/target/engine/bin`.\n",

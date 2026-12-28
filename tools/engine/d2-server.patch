@@ -405,6 +405,19 @@ index 56b43fe..53b99d5 100644
              // Save the most valuable body or an empty list. Preserve an unloaded corpse block
              // unless a new body holds items.
              let corpse_live = self.slots[index].as_ref().is_some_and(|slot| slot.corpse_live);
+diff --git a/crates/d2-server-game/src/character/live_world_npc.rs b/crates/d2-server-game/src/character/live_world_npc.rs
+index 81ce3da..1fecad5 100644
+--- a/crates/d2-server-game/src/character/live_world_npc.rs
++++ b/crates/d2-server-game/src/character/live_world_npc.rs
+@@ -275,7 +275,7 @@ impl LiveWorld {
+     fn npc_who(&mut self, index: usize) -> Option<Who> {
+         let (_, picker) = self.area.picker(&self.game, index)?;
+         let inventory = self.area.st.loot.as_mut()?.inventory(index);
+-        let reduced_prices = inventory.item_stats.get(&STAT_REDUCED_PRICES).copied().unwrap_or(0);
++        let reduced_prices = inventory.item_stats.get(&(STAT_REDUCED_PRICES << 16)).copied().unwrap_or(0);
+         let gold = inventory.gold;
+         let quests = self
+             .area
 diff --git a/crates/d2-server-game/src/character/live_world_social_cmds.rs b/crates/d2-server-game/src/character/live_world_social_cmds.rs
 index 4ae694b..a063b7e 100644
 --- a/crates/d2-server-game/src/character/live_world_social_cmds.rs
