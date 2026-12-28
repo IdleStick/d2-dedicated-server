@@ -94,6 +94,32 @@ index d00090d..677d720 100644
              let grids = match &room.kind {
                  &OutdoorRoomKind::Outdoor {
                      substitution_mask, ..
+diff --git a/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs b/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs
+index ec44894..62e5c4e 100644
+--- a/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs
++++ b/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs
+@@ -1663,13 +1663,14 @@ impl MoorTileStage {
+         if !current.initialized {
+             return;
+         }
+-        let Some(rebuild) = current.rebuild.as_deref() else { return };
+-        current.seed = rebuild.seed.clone();
+-        current.grids = rebuild.grids.clone();
+-        current.roofs = rebuild.roofs.clone();
+-        current.floors.clear();
+-        current.walls.clear();
+-        current.links.clear();
++        let Some(rebuild) = current.rebuild.take() else { return };
++        current.seed = rebuild.seed;
++        current.grids = rebuild.grids;
++        current.roofs = rebuild.roofs;
++        // `clear` would keep the memory of every room a game has ever visited.
++        current.floors = Vec::new();
++        current.walls = Vec::new();
++        current.links = Vec::new();
+         for warp in &mut current.warp_nodes {
+             warp.wall_head = None;
+         }
 diff --git a/crates/d2-server-game/src/character.rs b/crates/d2-server-game/src/character.rs
 index 54f721d..b139876 100644
 --- a/crates/d2-server-game/src/character.rs
@@ -194,7 +220,7 @@ index 6c74338..160c49c 100644
      pub(super) fn cube_close(&mut self, index: usize) {
          if let Some(loot) = self.area.st.loot.as_mut() {
 diff --git a/crates/d2-server-game/src/character/live_world.rs b/crates/d2-server-game/src/character/live_world.rs
-index 56b43fe..c319912 100644
+index 56b43fe..53b99d5 100644
 --- a/crates/d2-server-game/src/character/live_world.rs
 +++ b/crates/d2-server-game/src/character/live_world.rs
 @@ -23,7 +23,7 @@ use crate::{
@@ -276,7 +302,48 @@ index 56b43fe..c319912 100644
          let mut respec = false;
          self.with_town_portal_cast(index, |area, game, in_town, spawn| {
              if let Some((_, want_respec)) = area.use_stored_item_with_respec(game, index, item, in_town, Some(spawn)) {
-@@ -4660,7 +4691,7 @@ impl LiveWorld {
+@@ -4428,6 +4459,8 @@ impl LiveWorld {
+         self.sync_cutscene_flags();
+         self.area.sync_monster_statuses(&mut self.game)?;
+         self.area.sync_warlock_states(&mut self.game, &before)?;
++        #[cfg(not(test))]
++        self.clear_test_records();
+         Ok(self
+             .game
+             .clients
+@@ -4439,6 +4472,31 @@ impl LiveWorld {
+             .collect())
+     }
+ 
++    /// Only tests read these records of what happened. A game would collect them until it ends.
++    #[cfg(not(test))]
++    fn clear_test_records(&mut self) {
++        let st = &mut self.area.st;
++        st.events.clear();
++        let combat = &mut st.combat;
++        combat.events.clear();
++        combat.ama_log.clear();
++        combat.ass.log.clear();
++        combat.barb.log.clear();
++        combat.druid.log.clear();
++        combat.extra.log.clear();
++        combat.merc.log.clear();
++        combat.nec_log.clear();
++        combat.pal.log.clear();
++        combat.sorc.log.clear();
++        combat.summon.log.clear();
++        combat.summon.poison_log.clear();
++        for slot in self.acts.iter_mut().flatten() {
++            slot.world.allocation_log.clear();
++            slot.world.freed.clear();
++            slot.world.unit_disposals.clear();
++        }
++    }
++
+     fn client_of_unit(&self, unit: u32) -> Option<usize> {
+         self.area.st.units.get(unit as usize).and_then(|unit| unit.client)
+     }
+@@ -4660,7 +4718,7 @@ impl LiveWorld {
                      .and_then(|body| super::native_items::capture(&self.area, index, items, body)),
              );
          } else if items_live {
