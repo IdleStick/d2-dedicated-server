@@ -535,7 +535,7 @@ index d17018a..6990272 100644
      pub(crate) fn free_trade_items(&mut self, client: usize) {
          let inventory = self.inventory(client);
 diff --git a/crates/d2-server-game/src/monster/live.rs b/crates/d2-server-game/src/monster/live.rs
-index 2962fc5..be3c716 100644
+index 2962fc5..305777a 100644
 --- a/crates/d2-server-game/src/monster/live.rs
 +++ b/crates/d2-server-game/src/monster/live.rs
 @@ -34,7 +34,7 @@ use crate::path::{
@@ -608,6 +608,42 @@ index 2962fc5..be3c716 100644
      st.units.push(unit);
      combat::mon_skill::init_skills(st, id);
      let colossal_restore = restored.is_some_and(inactive::InactiveMonster::is_colossal_participant);
+@@ -7921,6 +7928,12 @@ impl Ctx<'_> {
+             ctx.get_hit_calculation(victim, victim, damage);
+             return;
+         }
++        // Changed by Sanctuary, December 2026: as in the original, the victim's own hit events run
++        // for an object too, such as a skill cast when struck.
++        // The object is not a unit here, so skills that need a target use the path point.
++        if damage.result_flags & 0x21 == 1 {
++            ctx.dispatch_sorc_events(1, victim, combat::skill_sor::Other::None, Some(damage));
++        }
+         let hp = ctx.u(victim).stat(stat::HITPOINTS);
+         damage.phys = damage.phys.min(hp);
+         ctx.apply_healing(victim, damage.abs_life);
+@@ -7946,6 +7959,9 @@ impl Ctx<'_> {
+             }
+         } else {
+             damage.result_flags |= 2;
++            if damage.result_flags & 0x20 == 0 {
++                ctx.dispatch_sorc_events(10, victim, combat::skill_sor::Other::None, Some(damage));
++            }
+         }
+         if damage.result_flags & 1 != 0 {
+             if damage.hit_class & 0xF0 == 0 {
+@@ -8179,7 +8195,11 @@ impl DefenseHost for ObjectDamageHost<'_, '_> {
+     fn experience_multiplier(&self, _attacker: UnitId, _defender: UnitId) -> i32 {
+         100
+     }
+-    fn dispatch_unit_events(&mut self, _kind: u32, _defender: UnitId, _attacker: UnitId, _damage: &mut Damage) {}
++    fn dispatch_unit_events(&mut self, kind: u32, defender: UnitId, _attacker: UnitId, damage: &mut Damage) {
++        if kind != defense::UNIT_EVENT_ABSORB_RESISTED_DAMAGE {
++            self.ctx.dispatch_sorc_events(kind as u8, defender, combat::skill_sor::Other::None, Some(damage));
++        }
++    }
+ }
+ 
+ #[cfg(test)]
 diff --git a/crates/d2-server-game/src/monster/live/inactive.rs b/crates/d2-server-game/src/monster/live/inactive.rs
 index 10a598a..b47603d 100644
 --- a/crates/d2-server-game/src/monster/live/inactive.rs
