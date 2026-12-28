@@ -94,12 +94,29 @@ Fixed on 2026-12-26, about 3:50 to 4:20 PM PST, and proved with `realm-load` on 
 
 | Setting | Value | Basis |
 |---|---|---|
-| `GAME_MEMORY_ALLOWANCE` | 90 MB (was 75) | 86 to 89 MB per game with 4 players in 8 or 16 games |
+| `GAME_MEMORY_ALLOWANCE` | 90 MB (was 75) | 86 to 89 MB per game with 4 players in 8 or 16 games, with the engine of 2026-12-26. Kept as a margin: it only counts for games of the last 15 s |
 | `max_games` (was `game_slots`, per engine) | 64, the engine's most (was 8) | The memory limit decides how many games fit |
 | `memory_limit_mb` | 2048 | With one player each, 24 to 26 games fitted (engine 1,861 to 1,949 MB); the next were refused and the running games went on |
 
+## One hour with 81 bots on the server PC
+
+2026-12-27, 10:10 to 11:10 PM PST, commit c414dbb. Retail clients (kolbot) in three virtual machines on the same PC
+as Sanctuary (Threadripper 1950X, 32 threads, 64 GB), one player per game, 4 game servers.
+
+| What | Seen |
+|---|---|
+| Failures | 0 failed joins, 0 crashes, no warning or error in the log |
+| Engine memory, 4 engines together | 105 MB without a game before the test; 1,632 MB at the start, 2,221 MB at the end; 269 MB a minute after the last game |
+| Memory per game | about 19 MB at the start, 28 MB at the end. The engine before the memory fixes: about 59 MB after an hour with 50 games |
+| CPU of Sanctuary | 3.1 to 3.9 threads, at most 4.1 |
+| CPU of the whole PC, bots included | 69 to 83%; 90 bots before that: 80 to 84% |
+| Creating a game | 1.7 to 1.8 s on average, measured by the bots |
+
+The bots' watchdog removed 6 of the 81 during the hour because the PC's CPU was over its limit. Before the hour, 107
+players in 102 to 107 games ran at 1.7 GB without a failed creation or join. The bots' CPU was the limit, not the realm.
+
 ## Not covered
 
-The retail client's reaction to the refusals, players outside town, fighting, Linux, more than one GSID, games of
+The retail client's reaction to the refusals, memory per game with several players on the present engine, Linux, more than one GSID, games of
 8 players beyond one, and runs on an idle PC. Why joining slows from 0.1 s to 2.5 s with more players joining at
 once was not examined.

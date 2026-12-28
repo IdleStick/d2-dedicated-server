@@ -55,7 +55,7 @@ const DEFAULT_MEMORY_LIMIT_MB: u32 = 2048;
 const DEFAULT_BACKUPS_KEPT: NonZeroU32 = NonZeroU32::new(7).unwrap();
 /// In the state directory.
 const BACKUP_DIR: &str = "backups";
-/// An engine without a game already takes about 90 MB, and every game about 70 MB more.
+/// Leaves room for an engine without a game and a few games.
 pub const MIN_MEMORY_LIMIT_MB: u32 = 256;
 
 const HEALTH_PORT: u16 = 8100;

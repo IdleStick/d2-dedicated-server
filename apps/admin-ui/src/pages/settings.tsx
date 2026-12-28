@@ -124,7 +124,7 @@ const FIELDS: Record<Key, { label: string; hint?: string; type?: string; require
   },
   memory_limit_mb: {
     label: 'Memory limit for games (MB)',
-    hint: 'A game takes about 90 MB. No new game is opened when the next one would not fit; running games are not ended.',
+    hint: 'A game with one player takes about 15 MB at first and 30 MB after an hour; more players take more. No new game is opened when the next one would not fit; running games are not ended.',
     type: 'number',
     required: true,
     min: 256,

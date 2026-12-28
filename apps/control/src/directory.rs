@@ -10,8 +10,9 @@ use tokio::time::Instant;
 
 use crate::shutdown::{Scope, Shutdowns};
 
-/// What one more game is expected to add to its engine's memory. The load drills measured 86 to
-/// 89 MB per game with 4 players in each of 8 or 16 games.
+/// What one more game is expected to add to its engine's memory while its world is loading. The
+/// load drills measured 86 to 89 MB per game with 4 players in each of 8 or 16 games. The engine
+/// takes less since, but only games with one player were measured again, so this stays as a margin.
 const GAME_MEMORY_ALLOWANCE: u64 = 90 * MEGABYTE;
 pub(crate) const MEGABYTE: u64 = 1024 * 1024;
 

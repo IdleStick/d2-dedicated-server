@@ -90,7 +90,8 @@ engine_listen = "127.0.0.1:4001"
 # Games at once over all the servers, shared out evenly, so max_games / game_servers must not
 # exceed 64: 100 games need 2 servers. The memory limit below decides how many of them fit.
 max_games = 64
-# What the game engines together may take, in MB; at least 256. A game takes about 90 MB. No new
+# What the game engines together may take, in MB; at least 256. A game with
+# one player takes about 15 MB at first and 30 MB after an hour; more players take more. No new
 # game is opened when the next one would not fit; running games are never ended for it.
 memory_limit_mb = 2048
 # Stones of Jordan sold per DClone activation; 0 turns DClone off. 100 is an UNVERIFIED
