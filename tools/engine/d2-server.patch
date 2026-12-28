@@ -94,6 +94,59 @@ index d00090d..677d720 100644
              let grids = match &room.kind {
                  &OutdoorRoomKind::Outdoor {
                      substitution_mask, ..
+diff --git a/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_population.rs b/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_population.rs
+index a37e3a7..0ae6f3b 100644
+--- a/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_population.rs
++++ b/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_population.rs
+@@ -1075,6 +1075,10 @@ pub enum PopulationHook {
+     EquipFromClassTable,
+ }
+ 
++/// Slots a unit list grows by. A game's list only grows, and doubling would leave up to half of it
++/// empty.
++pub const UNIT_SLOTS_ADDED: usize = 256;
++
+ /// One unit created by population, in creation order.
+ #[derive(Clone, Debug)]
+ pub struct PopulatedUnit {
+@@ -1089,7 +1093,8 @@ pub struct PopulatedUnit {
+     pub initial_seed: Seed,
+     /// The unit seed now.
+     pub seed: Seed,
+-    pub monster: Option<MonsterSpawn>,
++    /// Boxed, because the unit's entry outlives the monster.
++    pub monster: Option<Box<MonsterSpawn>>,
+     pub object: Option<ObjectSpawn>,
+     /// Preset non-monsters and restored objects carry resurrection and initialization flags.
+     pub resurrect: bool,
+@@ -2869,6 +2874,9 @@ impl<'t> MoorPopulation<'t> {
+         ));
+         // An object is placed once its init function has run (`place_object`).
+         let placed = if kind == OBJECT { u32::MAX } else { self.next_placement() };
++        if self.units.len() == self.units.capacity() {
++            self.units.reserve_exact(UNIT_SLOTS_ADDED);
++        }
+         self.units.push(PopulatedUnit {
+             kind,
+             class,
+@@ -2977,7 +2985,7 @@ impl<'t> MoorPopulation<'t> {
+             self.apply_unit_collision(room, position, pattern, collision_flag, true);
+         }
+         self.units[unit].seed = seed;
+-        self.units[unit].monster = Some(MonsterSpawn {
++        self.units[unit].monster = Some(Box::new(MonsterSpawn {
+             creation_level: CreationLevel { id: self.level_id(room), equipment },
+             containing,
+             spawn_coord: None,
+@@ -3004,7 +3012,7 @@ impl<'t> MoorPopulation<'t> {
+             map_ai: None,
+             inits: Vec::new(),
+             summoner: false,
+-        });
++        }));
+         Ok(unit)
+     }
+ 
 diff --git a/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs b/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs
 index ec44894..62e5c4e 100644
 --- a/crates/d2-server-drlg/src/preset_resources/act1_town/moor_border/room_tiles.rs
@@ -469,10 +522,29 @@ index d17018a..6990272 100644
      pub(crate) fn free_trade_items(&mut self, client: usize) {
          let inventory = self.inventory(client);
 diff --git a/crates/d2-server-game/src/monster/live.rs b/crates/d2-server-game/src/monster/live.rs
-index 2962fc5..608879a 100644
+index 2962fc5..be3c716 100644
 --- a/crates/d2-server-game/src/monster/live.rs
 +++ b/crates/d2-server-game/src/monster/live.rs
-@@ -1452,7 +1452,8 @@ impl State {
+@@ -34,7 +34,7 @@ use crate::path::{
+     CollisionMap, DynamicPath, Footprint, PathEnv, PathTarget, RoomGrid, TargetRef, UnitKind, COLLIDE_PLAYER,
+     PATTERN_SMALL_NO_PRESENCE, PATTERN_SMALL_UNIT,
+ };
+-use crate::preset_resources::act1_town::moor_border::room_population::CreationLevel;
++use crate::preset_resources::act1_town::moor_border::room_population::{CreationLevel, UNIT_SLOTS_ADDED};
+ use crate::seed::Seed;
+ 
+ /// The player combat (bow missiles, leech, player get-hit/block/death, party experience).
+@@ -800,7 +800,8 @@ pub(crate) struct Unit {
+     hover_changed: bool,
+     combat_queue: Vec<CombatEntry>,
+     last_attacker: Option<UnitId>,
+-    ai: Option<AiMonster>,
++    /// Boxed, because a freed unit keeps its slot but no AI.
++    ai: Option<Box<AiMonster>>,
+     pub(crate) room: Option<u32>,
+     /// Clients that received the unit's init packet.
+     revealed: Vec<usize>,
+@@ -1452,7 +1453,8 @@ impl State {
      /// unless a custom difficulty scaling override (`1..=8`) is active.
      pub(crate) fn monster_player_count(&self) -> usize {
          match self.custom_players {
@@ -482,7 +554,7 @@ index 2962fc5..608879a 100644
              None => dead_state::count_living_players(self) as usize,
          }
      }
-@@ -1460,7 +1461,8 @@ impl State {
+@@ -1460,7 +1462,8 @@ impl State {
      /// Effective player count used for treasure/NoDrop scaling.
      pub(crate) fn effective_drop_players(&self) -> i32 {
          match self.custom_players {
@@ -492,7 +564,7 @@ index 2962fc5..608879a 100644
              None => dead_state::count_living_players(self),
          }
      }
-@@ -1972,7 +1974,8 @@ impl Area {
+@@ -1972,7 +1975,8 @@ impl Area {
          // A single slot scales as one player in Auto mode, even while that player is dead.
          // An explicit custom scaling override (1..=8) always takes precedence.
          let player_count = match self.st.custom_players {
@@ -502,6 +574,27 @@ index 2962fc5..608879a 100644
              None if player_slots <= 1 => 1,
              None => self.st.monster_player_count(),
          };
+@@ -4524,7 +4528,7 @@ fn push_monster_with_region(
+     let level = init_stats(rules, &mut unit, player_count, area_level);
+     unit.mode = mode::NEUTRAL;
+     unit.anim = init_monster_anim(rules, &unit, mode::NEUTRAL);
+-    unit.ai = Some(AiMonster {
++    unit.ai = Some(Box::new(AiMonster {
+         id,
+         class_id: rules.class.id,
+         mode: mode::NEUTRAL,
+@@ -4534,7 +4538,10 @@ fn push_monster_with_region(
+         stats: rules.ai.clone(),
+         vision: if in_room { st.ai.vision_at(spawn.room, spawn.x, spawn.y) } else { None },
+         flags: 0,
+-    });
++    }));
++    if st.units.len() == st.units.capacity() {
++        st.units.reserve_exact(UNIT_SLOTS_ADDED);
++    }
+     st.units.push(unit);
+     combat::mon_skill::init_skills(st, id);
+     let colossal_restore = restored.is_some_and(inactive::InactiveMonster::is_colossal_participant);
 diff --git a/crates/d2-server-game/src/monster/live/inactive.rs b/crates/d2-server-game/src/monster/live/inactive.rs
 index 10a598a..b47603d 100644
 --- a/crates/d2-server-game/src/monster/live/inactive.rs
@@ -527,6 +620,19 @@ index 10a598a..b47603d 100644
          let summon = &self.st.combat.summon;
          let (noxp, notc) = (summon.has_flag(id, super::combat::summon::uflag::NOXP), summon.has_flag(id, super::combat::summon::uflag::NOTC));
          let (mut ai_argument, mut ai_argument2) = (0, 0);
+diff --git a/crates/d2-server-game/src/monster/live_ai.rs b/crates/d2-server-game/src/monster/live_ai.rs
+index 59b5392..68fbe91 100644
+--- a/crates/d2-server-game/src/monster/live_ai.rs
++++ b/crates/d2-server-game/src/monster/live_ai.rs
+@@ -820,7 +820,7 @@ impl AiView<'_, '_> {
+     /// Scans only need the acting unit's ID and AI record.
+     fn scan_monster(&self, unit: UnitId) -> Option<AiMonster> {
+         let i = self.live(unit)?;
+-        let mut m = self.st().units[i as usize].ai.clone()?;
++        let mut m = self.st().units[i as usize].ai.as_deref()?.clone();
+         m.id = unit;
+         Some(m)
+     }
 diff --git a/crates/d2-server-game/src/monster/summon.rs b/crates/d2-server-game/src/monster/summon.rs
 index fe8ca4c..7e832df 100644
 --- a/crates/d2-server-game/src/monster/summon.rs
@@ -711,6 +817,41 @@ index cadba03..9459985 100644
  /// Track Council spawns only below level ID 0x6C.
  pub fn on_unique_monster_spawned(q: &mut Quests, monster: Target, level: Option<i32>) {
      if level.unwrap_or(0) < 0x6C {
+diff --git a/crates/d2-server-game/src/world/generated.rs b/crates/d2-server-game/src/world/generated.rs
+index b4be1af..bd4adde 100644
+--- a/crates/d2-server-game/src/world/generated.rs
++++ b/crates/d2-server-game/src/world/generated.rs
+@@ -2416,15 +2416,12 @@ impl IdleRoomWorld for IdleRooms<'_, '_, '_> {
+         let guid = self.area.monster_guid(unit);
+         let record = self.area.save_or_free_monster(unit, &rules, &mut roll);
+         world.unit_disposals.push((self.frame, guid, record.is_some()));
++        let populated = world.population.units.iter().rposition(|u| u.kind == MONSTER && u.guid == guid as i32);
++        let stays = record.as_ref().is_some_and(|record| record.deleted);
+         if let Some(mut record) = record {
+             // Look up the monster's name seed and boss number by GUID.
+-            let (name_seed, boss_no) = world
+-                .population
+-                .units
+-                .iter()
+-                .rev()
+-                .find(|u| u.kind == MONSTER && u.guid == record.guid as i32)
+-                .and_then(|u| u.monster.as_ref())
++            let (name_seed, boss_no) = populated
++                .and_then(|index| world.population.units[index].monster.as_ref())
+                 .map_or((0, 0), |m| (m.name_seed, m.super_unique));
+             let spawn = InactiveSpawn {
+                 class: record.class_id,
+@@ -2442,6 +2439,10 @@ impl IdleRoomWorld for IdleRooms<'_, '_, '_> {
+             world.population.inactive[room].insert(0, spawn);
+             world.records.push(record);
+         }
++        // A restore populates a new unit. Only a listed pet stays allocated and needs this one again.
++        if !stays && let Some(index) = populated {
++            world.population.units[index].monster = None;
++        }
+     }
+ 
+     /// Free flights while the global collision grid and its neighbors are still linked.
 diff --git a/src/main.rs b/src/main.rs
 index 1f8e2dc..13096cf 100644
 --- a/src/main.rs

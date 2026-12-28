@@ -117,7 +117,7 @@ def describe_source(server):
         "  which returns the memory of closed games. Both change memory use only.\n"
         "- A game gives back the tiles of a map room when it unloads the room, and empties each frame\n"
         "  the records of what happened that only the engine's tests read. Before, both grew until the\n"
-        "  game ended.\n"
+        "  game ended. The entry that a freed monster leaves behind is about half as large.\n"
         "- As in the original, using the Horadric Cube at the open stash closes the stash first.\n"
         "  Before, the client went on showing the stash. A player busy with anything else cannot open\n"
         "  the cube.\n"
