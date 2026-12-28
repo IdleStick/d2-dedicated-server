@@ -131,7 +131,9 @@ def describe_source(server):
         "- As in the original, reduced prices on a player's items count when they buy, gamble and repair.\n"
         "  Before, the client showed the lower price and the full one was taken.\n"
         "- As in the original, a hit from a barrel, trap or fire counts as a hit for the victim's own\n"
-        "  effects: a skill cast when struck or on death, Energy Shield, Bone Armor and Cyclone Armor.\n\n"
+        "  effects: a skill cast when struck or on death, Energy Shield, Bone Armor and Cyclone Armor.\n"
+        "- As in the original, a saved quest item keeps the difficulty it was found in. Before, a staff or\n"
+        "  Khalim's Will from Nightmare or Hell did not work there in a later game.\n\n"
         "## Rebuilding\n\n"
         "With Git, Python 3 and Rust installed, run `python rebuild/tools/build_engine.py`. The program\n"
         "appears in `rebuild/target/engine/bin`.\n",

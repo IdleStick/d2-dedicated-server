@@ -487,6 +487,19 @@ index 4ae694b..a063b7e 100644
      fn try_players_chat_command(&mut self, index: usize, raw: &[u8]) -> bool {
          let Ok(text) = std::str::from_utf8(raw) else {
              return false;
+diff --git a/crates/d2-server-game/src/item/affix.rs b/crates/d2-server-game/src/item/affix.rs
+index b662cb1..b396a11 100644
+--- a/crates/d2-server-game/src/item/affix.rs
++++ b/crates/d2-server-game/src/item/affix.rs
+@@ -117,7 +117,7 @@ pub(crate) fn find_list(item: &Item, state: u16, flags: u32) -> Option<usize> {
+ }
+ 
+ /// Reuse a matching list or append an empty one.
+-fn list_mut(item: &mut Item, state: u16, flags: u32) -> &mut ModList {
++pub(crate) fn list_mut(item: &mut Item, state: u16, flags: u32) -> &mut ModList {
+     let index = match find_list(item, state, flags) {
+         Some(i) => i,
+         None => {
 diff --git a/crates/d2-server-game/src/item/belt_use.rs b/crates/d2-server-game/src/item/belt_use.rs
 index b1607d9..287baae 100644
 --- a/crates/d2-server-game/src/item/belt_use.rs
@@ -532,6 +545,33 @@ index b1607d9..287baae 100644
              return 0;
          }
          1
+diff --git a/crates/d2-server-game/src/item/generate.rs b/crates/d2-server-game/src/item/generate.rs
+index 0d14bd2..178df91 100644
+--- a/crates/d2-server-game/src/item/generate.rs
++++ b/crates/d2-server-game/src/item/generate.rs
+@@ -377,7 +377,8 @@ fn init_base_stats(tables: &ItemTables, item: &mut Item, ctx: Option<&GenContext
+     let Some(ctx) = ctx.filter(|_| apply_quality) else { return true };
+     let ok = apply_quality_and_affixes_forced(tables, item, ctx, forced, units);
+     if row.quest() && row.quest_diff_check() {
+-        item.set(stat::QUESTITEMDIFFICULTY, i32::from(ctx.difficulty));
++        // An extended item saves its lists, not its base stats.
++        affix::list_mut(item, 0, 0x40).add(stat::QUESTITEMDIFFICULTY, 0, i32::from(ctx.difficulty));
+         item.flags |= flag::IDENTIFIED;
+     }
+     ok
+diff --git a/crates/d2-server-game/src/item/native.rs b/crates/d2-server-game/src/item/native.rs
+index fb4bb31..59c00b1 100644
+--- a/crates/d2-server-game/src/item/native.rs
++++ b/crates/d2-server-game/src/item/native.rs
+@@ -163,7 +163,7 @@ fn project(tables: &ItemTables, item: &Item) -> Result<Model, String> {
+         (u32::from(value >= 4096), value)
+     });
+     let quest_diff = if compact && row.quest() && row.quest_diff_check() {
+-        Some(unshift(tables, stat::QUESTITEMDIFFICULTY, item.stat(stat::QUESTITEMDIFFICULTY))?)
++        Some(unshift(tables, stat::QUESTITEMDIFFICULTY, super::stack::current(item, stat::QUESTITEMDIFFICULTY))?)
+     } else {
+         None
+     };
 diff --git a/crates/d2-server-game/src/item/save.rs b/crates/d2-server-game/src/item/save.rs
 index 87435f4..c2cd7f7 100644
 --- a/crates/d2-server-game/src/item/save.rs
